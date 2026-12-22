@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+pyjwt
+passlib
+langgraph
+langchain-google-genai
+mcp
+httpx
