@@ -1,18 +1,30 @@
+"""Configures the SQLAlchemy engine and database sessions."""
+
 import os
+from pathlib import Path
+
 from sqlalchemy import create_engine, event
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./twiggy.db")
+DATABASE_URL = os.getenv("DATABASE_URL")
+if DATABASE_URL:
+    database_url = DATABASE_URL
+else:
+    database_url = URL.create(
+        "sqlite",
+        database=str(Path(__file__).resolve().parent.parent / "twiggy.db"),
+    )
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+connect_args = {"check_same_thread": False} if str(database_url).startswith("sqlite") else {}
 
 engine = create_engine(
-    DATABASE_URL,
+    database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
 )
 
-if DATABASE_URL.startswith("sqlite"):
+if str(database_url).startswith("sqlite"):
     @event.listens_for(engine, "connect")
     def _set_sqlite_pragmas(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
@@ -24,6 +36,7 @@ if DATABASE_URL.startswith("sqlite"):
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
 
 def get_db():
     db = SessionLocal()
