@@ -1,0 +1,35 @@
+# Deploys the API and frontend on Render's free tiers; SQLite storage is temporary.
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: python backend/scripts/seed.py && uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////tmp/twiggy.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        fromService:
+          type: web
+          name: twiggy-genie-frontend
+          property: host
+
+  - type: web
+    name: twiggy-genie-frontend
+    runtime: static
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    rootDir: frontend
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: twiggy-genie-api
+          property: host
