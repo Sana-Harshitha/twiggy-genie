@@ -38,12 +38,12 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Twiggy Genie API", version="0.1.0")
 
 allowed_origins = [
-    origin if "://" in origin else f"https://{origin}"
+    (origin if "://" in origin else f"https://{origin}").rstrip("/")
     for origin in (
         item.strip()
         for item in os.getenv(
             "CORS_ORIGINS",
-            "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173",
+            "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173,https://twiggy-genie-frontend-58qi.onrender.com",
         ).split(",")
     )
     if origin
