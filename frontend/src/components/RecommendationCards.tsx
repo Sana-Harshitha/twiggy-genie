@@ -9,6 +9,7 @@ import type {
   Recommendation,
   RestaurantRecommendation,
 } from "../types";
+import { filterDishRecommendations, sortDishRecommendations } from "../dishRecommendations";
 
 interface Props {
   recommendations: Recommendation[];
@@ -32,22 +33,12 @@ interface DbPageState {
   error: string | null;
 }
 
-function compareNullableNumbers(left: number | null, right: number | null): number {
-  if (left === null) return right === null ? 0 : 1;
-  if (right === null) return -1;
-  return left - right;
-}
-
-function matchesDiet(dish: DishRecommendation, diet: DietType): boolean {
-  if (diet === "veg") return dish.dietType === "veg";
-  if (diet === "jain") return dish.dietType === "veg" && dish.jainFriendly;
-  if (diet === "eggetarian") return dish.dietType === "veg" || dish.dietType === "egg";
-  return dish.dietType !== "unknown";
-}
-
-function matchesAllergens(dish: DishRecommendation, allergens: Set<string>): boolean {
-  if (dish.dietType === "egg" && allergens.has("egg")) return false;
-  return !dish.allergens.some((allergen) => allergens.has(allergen.trim().toLowerCase()));
+function isDishSortBy(value: string): value is DishSortBy {
+  return value === "relevance"
+    || value === "price-asc"
+    || value === "price-desc"
+    || value === "eta"
+    || value === "rating";
 }
 
 function ClockIcon() {
@@ -77,8 +68,7 @@ export function RecommendationCards({
   const [variantFilter, setVariantFilter] = useState("");
   const [minRating, setMinRating] = useState("");
   const filterId = useId();
-  const allergensSet = new Set(allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean));
-  const normalizedCity = city.trim().toLowerCase();
+  const normalizedAllergens = allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean);
   const parsedMaxPrice = maxPrice.trim() ? Number(maxPrice) : null;
   const effectiveMaxPrice = parsedMaxPrice !== null && Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0
     ? parsedMaxPrice
@@ -90,7 +80,8 @@ export function RecommendationCards({
   const dbQueryKey = JSON.stringify({
     city,
     diet,
-    allergens: [...allergensSet].sort(),
+    allergens: [...normalizedAllergens].sort(),
+    budget: underBudget ? budget : null,
     maxPrice: effectiveMaxPrice,
     underBudget,
     minRating: effectiveMinRating,
@@ -118,15 +109,11 @@ export function RecommendationCards({
   const combinedDishes = [...new Map(
     [...sourceDishes, ...fetchedDishes].map((item) => [item.dishId, item]),
   ).values()];
-  const dishRecommendations = combinedDishes.filter((item) => (
-    (!normalizedCity || item.city.trim().toLowerCase() === normalizedCity)
-    && matchesDiet(item, diet)
-    && matchesAllergens(item, allergensSet)
-  ));
+  const dishRecommendations = filterDishRecommendations(combinedDishes, city, diet, normalizedAllergens);
   const restaurantRecommendations = recommendations.filter(
     (item): item is RestaurantRecommendation => (
       item.kind === "restaurant"
-      && (!normalizedCity || item.city.trim().toLowerCase() === normalizedCity)
+      && (!city.trim() || item.city.trim().toLowerCase() === city.trim().toLowerCase())
     ),
   );
   const restaurantOptions = [...new Map(
@@ -144,19 +131,7 @@ export function RecommendationCards({
     && (!variantFilter || item.variant === variantFilter)
     && (effectiveMinRating === null || item.rating >= effectiveMinRating)
   ));
-  const sortedDishes = [...filteredDishes];
-  if (sortBy === "price-asc") {
-    sortedDishes.sort((left, right) => compareNullableNumbers(left.price, right.price));
-  } else if (sortBy === "price-desc") {
-    sortedDishes.sort((left, right) => compareNullableNumbers(right.price, left.price));
-  } else if (sortBy === "eta") {
-    sortedDishes.sort((left, right) => (
-      compareNullableNumbers(left.etaMinutes, right.etaMinutes)
-      || compareNullableNumbers(left.distanceKm, right.distanceKm)
-    ));
-  } else if (sortBy === "rating") {
-    sortedDishes.sort((left, right) => right.rating - left.rating);
-  }
+  const sortedDishes = sortDishRecommendations(filteredDishes, sortBy);
 
   const hasActiveFilters = underBudget || Boolean(
     maxPrice || restaurantFilter || variantFilter || minRating || sortBy !== "relevance",
@@ -228,7 +203,13 @@ export function RecommendationCards({
           <div className="dish-filter-controls">
             <label htmlFor={`${filterId}-sort`}>
               Sort by
-              <select id={`${filterId}-sort`} value={sortBy} onChange={(event) => setSortBy(event.target.value as DishSortBy)}>
+              <select
+                id={`${filterId}-sort`}
+                value={sortBy}
+                onChange={(event) => {
+                  if (isDishSortBy(event.target.value)) setSortBy(event.target.value);
+                }}
+              >
                 <option value="relevance">Relevance</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
@@ -314,7 +295,7 @@ export function RecommendationCards({
             <p>{item.cuisine} · {item.city}</p>
             <div className="recommendation-meta">
               <span>★ {item.rating.toFixed(1)}</span>
-              <span><ClockIcon /> About {item.etaMinutes} min</span>
+              <span><ClockIcon /> {item.etaMinutes === null ? "ETA unavailable" : `About ${item.etaMinutes} min`}</span>
             </div>
             <p className="restaurant-price-band">Price band: {item.priceBand} / 4</p>
             <span className={item.isOpen ? "open-status" : "closed-status"}>

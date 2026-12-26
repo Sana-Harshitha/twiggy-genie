@@ -48,6 +48,7 @@ export function MessageBubble({
       </div>
       {message.recommendations && message.recommendations.length > 0 && (
         <RecommendationCards
+          key={message.id}
           recommendations={message.recommendations}
           budget={budget}
           city={city}

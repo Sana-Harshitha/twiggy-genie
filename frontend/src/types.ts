@@ -96,7 +96,7 @@ export interface RestaurantRecommendation {
   city: string;
   cuisine: string;
   rating: number;
-  etaMinutes: number;
+  etaMinutes: number | null;
   isOpen: boolean;
   priceBand: number;
 }

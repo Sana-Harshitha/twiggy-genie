@@ -15,6 +15,17 @@ function finiteNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+export function parseEtaMinutes(value: unknown): number | null {
+  const numeric = finiteNumber(value);
+  if (numeric !== null) return numeric >= 0 ? numeric : null;
+  if (typeof value !== "string") return null;
+
+  const match = value.match(/^(?:eta\s*:\s*)?(?:about\s*)?(\d+(?:\.\d+)?)\s*(?:min(?:ute)?s?)?$/i);
+  if (!match) return null;
+  const minutes = Number(match[1]);
+  return Number.isFinite(minutes) && minutes >= 0 ? minutes : null;
+}
+
 function normalizedString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
@@ -42,7 +53,7 @@ export function normalizeDishRecommendation(
       ?? restaurantId,
     city: normalizedString(row.city) ?? normalizedString(restaurant?.city) ?? "",
     price: finiteNumber(row.price_inr) ?? finiteNumber(row.price),
-    etaMinutes: finiteNumber(row.eta_minutes) ?? finiteNumber(restaurant?.eta_minutes),
+    etaMinutes: parseEtaMinutes(row.eta_minutes) ?? parseEtaMinutes(restaurant?.eta_minutes),
     distanceKm: finiteNumber(row.distance_km) ?? finiteNumber(restaurant?.distance_km),
     rating: finiteNumber(row.rating) ?? 0,
     restaurantRating: finiteNumber(row.restaurant_rating) ?? finiteNumber(restaurant?.rating) ?? 0,

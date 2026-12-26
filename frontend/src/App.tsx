@@ -24,7 +24,7 @@ import { CartPanel } from "./components/CartPanel";
 import { MessageBubble } from "./components/MessageBubble";
 import { ProfileBar } from "./components/ProfileBar";
 import { StatusBanner } from "./components/StatusBanner";
-import { normalizeDishRecommendation } from "./recommendations";
+import { normalizeDishRecommendation, parseEtaMinutes } from "./recommendations";
 import type {
   AgentToolResult,
   CartSnapshot,
@@ -125,7 +125,7 @@ function extractRecommendations(
           city: String(row.city ?? ""),
           cuisine: String(row.cuisine ?? ""),
           rating: finiteNumber(row.rating) ?? 0,
-          etaMinutes: finiteNumber(row.eta_minutes) ?? 0,
+          etaMinutes: parseEtaMinutes(row.eta_minutes),
           isOpen: Boolean(row.is_open),
           priceBand: Number(row.price_band ?? 0),
         });
