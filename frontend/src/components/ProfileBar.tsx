@@ -124,14 +124,16 @@ export function ProfileBar({
           />
         </div>
 
-        <label className="field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={mockMode}
-            onChange={(e) => onToggleMock(e.target.checked)}
-          />
-          <span>Use Mock SSE (for 429 quota testing)</span>
-        </label>
+        {(import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEBUG_UI === "true") && (
+          <label className="field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={mockMode}
+              onChange={(e) => onToggleMock(e.target.checked)}
+            />
+            <span>Use Mock SSE (for 429 quota testing)</span>
+          </label>
+        )}
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="btn primary" onClick={onSaveProfile} disabled={profileBusy || accountBusy}>
