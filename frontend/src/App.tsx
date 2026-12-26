@@ -605,11 +605,10 @@ export default function App() {
                   <h2>Something delicious<br />is just around the corner.</h2>
                   <p>Tell us what you’re craving. We’ll find your kind of good.</p>
                 </div>
-                <span className="hero-sparkle">✦</span>
               </section>
               <div className="welcome-section-title">
                 <div><span className="panel-kicker">A LITTLE INSPIRATION</span><h3>Pick your mood</h3></div>
-                <span>Made for you ✦</span>
+                <span>Made for you</span>
               </div>
               <div className="food-card-grid">
                 {FOOD_CARDS.map((card) => (

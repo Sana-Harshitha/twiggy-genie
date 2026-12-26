@@ -64,7 +64,6 @@ export function AuthScreen({
               alt="A table filled with freshly prepared food"
             />
             <div className="photo-caption">
-              <span className="photo-caption-icon">✦</span>
               <div><strong>A little joy, delivered.</strong><small>Good things are cooking nearby</small></div>
             </div>
             <div className="delivery-float">
@@ -215,7 +214,7 @@ export function AuthScreen({
         </section>
         )}
       </section>
-      <footer className="auth-footer">A little more delicious, every day. <span>✦</span></footer>
+      <footer className="auth-footer">A little more delicious, every day.</footer>
     </main>
   );
 }
