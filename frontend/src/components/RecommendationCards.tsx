@@ -7,7 +7,12 @@ import type {
   Recommendation,
   RestaurantRecommendation,
 } from "../types";
-import { filterDishRecommendations, groupDishVariants, sortDishRecommendations } from "../dishRecommendations";
+import {
+  filterDishRecommendations,
+  groupDishVariants,
+  hasMenuMatch,
+  sortDishRecommendations,
+} from "../dishRecommendations";
 
 interface Props {
   recommendations: Recommendation[];
@@ -15,7 +20,9 @@ interface Props {
   city: string;
   diet: DietType;
   allergens: string[];
+  query: string;
   onAddDish: (dishId: string) => void;
+  onFollowUp: (prompt: string) => void;
 }
 
 function isDishSortBy(value: string): value is DishSortBy {
@@ -41,7 +48,9 @@ export function RecommendationCards({
   city,
   diet,
   allergens,
+  query,
   onAddDish,
+  onFollowUp,
 }: Props) {
   const [selectedDishId, setSelectedDishId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<DishSortBy>("relevance");
@@ -66,6 +75,7 @@ export function RecommendationCards({
     (item): item is DishRecommendation => item.kind === "dish" && item.allowed,
   );
   const dishRecommendations = filterDishRecommendations(sourceDishes, city, diet, normalizedAllergens);
+  const hasMatchingDish = hasMenuMatch(query, dishRecommendations);
   const restaurantRecommendations = recommendations.filter(
     (item): item is RestaurantRecommendation => (
       item.kind === "restaurant"
@@ -93,7 +103,7 @@ export function RecommendationCards({
   const hasActiveFilters = underBudget || Boolean(
     maxPrice || restaurantFilter || variantFilter || minRating || sortBy !== "relevance",
   );
-  const showFilterPanel = sourceDishes.length > 0;
+  const showFilterPanel = sourceDishes.length > 0 && hasMatchingDish;
 
   function resetFilters() {
     setSortBy("relevance");
@@ -188,6 +198,26 @@ export function RecommendationCards({
           No dishes match your current filters.
           <button type="button" className="text-button" onClick={resetFilters}>Clear filters</button>
         </p>
+      )}
+      {!hasMatchingDish && dishGroups.length > 0 && (
+        <section className="nearby-alternatives" aria-label="Nearby alternatives">
+          <div>
+            <h3>Nearby alternatives</h3>
+            <p>These dishes are available nearby, but do not match your request.</p>
+          </div>
+          <div className="nearby-alternative-prompts">
+            {dishGroups.slice(0, 3).map((group) => (
+              <button
+                key={group.key}
+                type="button"
+                className="suggestion-chip"
+                onClick={() => onFollowUp(`Tell me about ${group.name} at ${group.items[0].restaurantName}`)}
+              >
+                Ask about {group.name}<span aria-hidden="true">→</span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
       <div className="recommendation-grid" aria-label="Food and restaurant recommendations">
         {restaurantRecommendations.map((item) => (

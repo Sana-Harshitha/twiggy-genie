@@ -27,6 +27,49 @@ export interface DishVariantGroup {
   items: DishRecommendation[];
 }
 
+const MENU_QUERY_STOP_WORDS = new Set([
+  "a", "about", "and", "any", "are", "at", "below", "budget", "can", "comfort", "could", "deliver",
+  "desserts", "dinner", "do", "find", "food", "for", "fresh", "give", "healthy", "help", "in", "indian",
+  "into", "is", "jain", "light", "lunch", "me", "meal", "menu", "near", "nearby", "need", "of", "on",
+  "or", "order", "options", "please", "recommend", "recommendation", "rs", "rupee", "rupees", "show",
+  "some", "something", "spicy", "suggest", "tasty", "the", "to", "under", "vegetarian", "veg", "want",
+  "what", "with", "would", "₹", "inr",
+]);
+
+const MENU_CATEGORY_ALIASES: Record<string, string[]> = {
+  dessert: ["dessert", "sweet", "custard", "jamun", "rasmalai", "halwa", "kheer", "laddu", "ladoo", "pudding", "cake"],
+  biryani: ["biryani", "biriyani"],
+  rice: ["rice", "pulao", "pulav"],
+};
+
+const MENU_CATEGORY_BY_TERM = new Map(
+  Object.entries(MENU_CATEGORY_ALIASES).flatMap(([category, aliases]) => aliases.map((alias) => [alias, category])),
+);
+
+function normalizedMenuTokens(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).map((token) => {
+    if (token.endsWith("ies") && token.length > 4) return `${token.slice(0, -3)}y`;
+    if (token.endsWith("s") && token.length > 3 && !token.endsWith("ss")) return token.slice(0, -1);
+    return token;
+  });
+}
+
+function menuConcept(token: string): string {
+  return MENU_CATEGORY_BY_TERM.get(token) ?? token;
+}
+
+export function hasMenuMatch(query: string, dishes: DishRecommendation[]): boolean {
+  const queryTerms = normalizedMenuTokens(query)
+    .filter((token) => !MENU_QUERY_STOP_WORDS.has(token) && !/^\d+$/.test(token))
+    .map(menuConcept);
+  if (queryTerms.length === 0) return true;
+
+  return dishes.some((dish) => {
+    const dishTerms = new Set(normalizedMenuTokens(dish.name).map(menuConcept));
+    return queryTerms.some((term) => dishTerms.has(term));
+  });
+}
+
 export function groupDishVariants(dishes: DishRecommendation[]): DishVariantGroup[] {
   const groups = new Map<string, DishVariantGroup>();
   for (const dish of dishes) {

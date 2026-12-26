@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterDishRecommendations, groupDishVariants, sortDishRecommendations } from "../src/dishRecommendations.ts";
+import {
+  filterDishRecommendations,
+  groupDishVariants,
+  hasMenuMatch,
+  sortDishRecommendations,
+} from "../src/dishRecommendations.ts";
 import { normalizeDishRecommendation } from "../src/recommendations.ts";
 
 function dish(id, price, overrides = {}) {
@@ -110,4 +115,15 @@ test("normalization extracts known variant suffixes from dish names", () => {
 
   assert.equal(recommendation.name, "Fruit Custard");
   assert.equal(recommendation.variant, "Large");
+});
+
+test("no-match detection does not treat dessert alternatives as a biryani menu match", () => {
+  const desserts = [
+    dish("Custard", 120, { name: "Fruit Custard" }),
+    dish("Jamun", 90, { name: "Gulab Jamun" }),
+  ];
+
+  assert.equal(hasMenuMatch("Find me biryani under INR 400", desserts), false);
+  assert.equal(hasMenuMatch("Show me desserts", desserts), true);
+  assert.equal(hasMenuMatch("Suggest a light lunch under INR 400", desserts), true);
 });

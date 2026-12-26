@@ -23,6 +23,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   tools: string[];
+  query?: string;
   recommendations?: Recommendation[];
   excludedAllergens?: string[];
 }

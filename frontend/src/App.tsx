@@ -451,7 +451,7 @@ export default function App() {
     setMessages((prev) => [
       ...prev,
       userMsg,
-      { id: assistantId, role: "assistant", content: "", tools: [] },
+      { id: assistantId, role: "assistant", content: "", tools: [], query: trimmed },
     ]);
     setInput("");
 
@@ -664,6 +664,7 @@ export default function App() {
                 allergens={allergenInput.split(",").map((allergen) => allergen.trim()).filter(Boolean)}
                 isStreaming={loading && idx === messages.length - 1 && m.role === "assistant"}
                 onAddDish={(dishId) => void handleAddDish(dishId)}
+                onFollowUp={(prompt) => void sendPrompt(prompt)}
               />
             ))
           )}

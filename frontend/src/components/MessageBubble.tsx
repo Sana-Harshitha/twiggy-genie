@@ -14,6 +14,7 @@ interface Props {
   allergens: string[];
   isStreaming?: boolean;
   onAddDish: (dishId: string) => void;
+  onFollowUp: (prompt: string) => void;
 }
 
 export function MessageBubble({
@@ -24,6 +25,7 @@ export function MessageBubble({
   allergens,
   isStreaming,
   onAddDish,
+  onFollowUp,
 }: Props) {
   const hasDishRecommendations = message.recommendations?.some((item) => item.kind === "dish") ?? false;
   const excludedAllergens = new Set(message.excludedAllergens ?? []);
@@ -62,7 +64,9 @@ export function MessageBubble({
           city={city}
           diet={diet}
           allergens={allergens}
+          query={message.query ?? ""}
           onAddDish={onAddDish}
+          onFollowUp={onFollowUp}
         />
       )}
     </div>
