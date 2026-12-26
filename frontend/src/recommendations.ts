@@ -42,11 +42,13 @@ export function normalizeDishRecommendation(
   if (!dishId || !restaurantId) return null;
 
   const rawDietType = normalizedString(row.diet_type) ?? normalizedString(row.veg_type);
+  const rawName = normalizedString(row.name) ?? dishId;
+  const variantSuffix = rawName.match(/\s*\((Regular|Combo|Special|Large)\)\s*$/i);
   return {
     kind: "dish",
     id: dishId,
     dishId,
-    name: normalizedString(row.name) ?? dishId,
+    name: variantSuffix ? rawName.slice(0, variantSuffix.index).trim() : rawName,
     restaurantId,
     restaurantName: normalizedString(row.restaurant_name)
       ?? normalizedString(restaurant?.name)
@@ -66,7 +68,7 @@ export function normalizeDishRecommendation(
     allergens: Array.isArray(row.allergens)
       ? row.allergens.filter((allergen): allergen is string => typeof allergen === "string")
       : [],
-    variant: normalizedString(row.variant),
+    variant: normalizedString(row.variant) ?? variantSuffix?.[1] ?? null,
     allowed: true,
     guardrailReasons: Array.isArray(row.guardrail_reasons)
       ? row.guardrail_reasons.map(String)

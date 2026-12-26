@@ -463,6 +463,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dish-card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 7px; margin: 5px 0; }
 .dish-card-title h3 { min-width: 0; margin: 0; }
 .dish-variant { flex: 0 0 auto; padding: 3px 7px; border: 1px solid #f1e2d6; border-radius: 999px; color: #71655c; background: #faf6f2; font-size: 9px; line-height: 1.3; }
+.dish-variant-select { flex: 0 0 auto; max-width: 145px; min-width: 0; padding: 4px 6px; border: 1px solid #f1e2d6; border-radius: 8px; color: #71655c; background: #fffaf6; font-size: 9px; }
 .recommendation-card p { margin: 0 0 10px; color: var(--ink-muted); font-size: 11px; line-height: 1.45; }
 .recommendation-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; color: #665c53; font-size: 10px; }
 .recommendation-meta > span, .eta-label { display: inline-flex; align-items: center; gap: 5px; }

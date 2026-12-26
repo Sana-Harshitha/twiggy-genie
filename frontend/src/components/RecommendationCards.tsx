@@ -7,7 +7,7 @@ import type {
   Recommendation,
   RestaurantRecommendation,
 } from "../types";
-import { filterDishRecommendations, sortDishRecommendations } from "../dishRecommendations";
+import { filterDishRecommendations, groupDishVariants, sortDishRecommendations } from "../dishRecommendations";
 
 interface Props {
   recommendations: Recommendation[];
@@ -50,6 +50,7 @@ export function RecommendationCards({
   const [restaurantFilter, setRestaurantFilter] = useState("");
   const [variantFilter, setVariantFilter] = useState("");
   const [minRating, setMinRating] = useState("");
+  const [selectedVariantByGroup, setSelectedVariantByGroup] = useState<Record<string, string>>({});
   const filterId = useId();
   const normalizedAllergens = allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean);
   const parsedMaxPrice = maxPrice.trim() ? Number(maxPrice) : null;
@@ -87,6 +88,7 @@ export function RecommendationCards({
     && (effectiveMinRating === null || item.rating >= effectiveMinRating)
   ));
   const sortedDishes = sortDishRecommendations(filteredDishes, sortBy);
+  const dishGroups = groupDishVariants(sortedDishes);
 
   const hasActiveFilters = underBudget || Boolean(
     maxPrice || restaurantFilter || variantFilter || minRating || sortBy !== "relevance",
@@ -188,8 +190,7 @@ export function RecommendationCards({
         </p>
       )}
       <div className="recommendation-grid" aria-label="Food and restaurant recommendations">
-      {[...restaurantRecommendations, ...sortedDishes].map((item) =>
-        item.kind === "restaurant" ? (
+        {restaurantRecommendations.map((item) => (
           <article className="recommendation-card" key={`restaurant-${item.id}`}>
             <span className="recommendation-kicker">Restaurant</span>
             <h3>{item.name}</h3>
@@ -203,46 +204,69 @@ export function RecommendationCards({
               {item.isOpen ? "Open now" : "Currently closed"}
             </span>
           </article>
-        ) : (
-          <article className="recommendation-card dish-card" key={`dish-${item.id}`}>
-            <span className="recommendation-kicker">Dish</span>
-            <div className="dish-card-title">
-              <h3>{item.name}</h3>
-              {item.variant && <span className="dish-variant">{item.variant}</span>}
-            </div>
-            <p>{item.restaurantName} · {item.city}</p>
-            <div className="recommendation-meta dish-recommendation-meta">
-              <strong>{item.price === null ? "Price unavailable" : `INR ${item.price.toLocaleString("en-IN")}`}</strong>
-              <span>
-                <ClockIcon />
-                {item.etaMinutes === null ? "ETA unavailable" : `About ${item.etaMinutes} min`}
-              </span>
-              <span>★ {item.rating.toFixed(1)}</span>
-              {item.distanceKm !== null && <span>{item.distanceKm.toFixed(1)} km away</span>}
-            </div>
-            <div className="recommendation-actions">
-              {selectedDishId === item.id ? (
-                <>
-                  <span>Add this item to your cart?</span>
-                  <button type="button" className="btn primary" onClick={() => {
-                    onAddDish(item.id);
-                    setSelectedDishId(null);
-                  }}>
-                    Yes, add it
+        ))}
+        {dishGroups.map((group) => {
+          const item = group.items.find((candidate) => candidate.id === selectedVariantByGroup[group.key])
+            ?? group.items[0];
+          return (
+            <article className="recommendation-card dish-card" key={group.key}>
+              <span className="recommendation-kicker">Dish</span>
+              <div className="dish-card-title">
+                <h3>{group.name}</h3>
+                {group.items.length > 1 ? (
+                  <select
+                    className="dish-variant-select"
+                    aria-label={`Choose a variant of ${group.name}`}
+                    value={item.id}
+                    onChange={(event) => setSelectedVariantByGroup((current) => ({
+                      ...current,
+                      [group.key]: event.target.value,
+                    }))}
+                  >
+                    {group.items.map((variant) => (
+                      <option key={variant.id} value={variant.id}>
+                        {variant.variant ?? "Standard"}
+                        {variant.price === null ? "" : ` · INR ${variant.price.toLocaleString("en-IN")}`}
+                      </option>
+                    ))}
+                  </select>
+                ) : item.variant ? (
+                  <span className="dish-variant">{item.variant}</span>
+                ) : null}
+              </div>
+              <p>{item.restaurantName} · {item.city}</p>
+              <div className="recommendation-meta dish-recommendation-meta">
+                <strong>{item.price === null ? "Price unavailable" : `INR ${item.price.toLocaleString("en-IN")}`}</strong>
+                <span>
+                  <ClockIcon />
+                  {item.etaMinutes === null ? "ETA unavailable" : `About ${item.etaMinutes} min`}
+                </span>
+                <span>★ {item.rating.toFixed(1)}</span>
+                {item.distanceKm !== null && <span>{item.distanceKm.toFixed(1)} km away</span>}
+              </div>
+              <div className="recommendation-actions">
+                {selectedDishId === item.id ? (
+                  <>
+                    <span>Add this item to your cart?</span>
+                    <button type="button" className="btn primary" onClick={() => {
+                      onAddDish(item.id);
+                      setSelectedDishId(null);
+                    }}>
+                      Yes, add it
+                    </button>
+                    <button type="button" className="text-button" onClick={() => setSelectedDishId(null)}>
+                      Not now
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn primary" onClick={() => setSelectedDishId(item.id)}>
+                    Select item
                   </button>
-                  <button type="button" className="text-button" onClick={() => setSelectedDishId(null)}>
-                    Not now
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="btn primary" onClick={() => setSelectedDishId(item.id)}>
-                  Select item
-                </button>
-              )}
-            </div>
-          </article>
-        ),
-      )}
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </div>
   );

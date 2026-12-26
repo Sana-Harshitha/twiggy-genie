@@ -21,6 +21,31 @@ function containsAllergenName(dishName: string, allergen: string): boolean {
   ));
 }
 
+export interface DishVariantGroup {
+  key: string;
+  name: string;
+  items: DishRecommendation[];
+}
+
+export function groupDishVariants(dishes: DishRecommendation[]): DishVariantGroup[] {
+  const groups = new Map<string, DishVariantGroup>();
+  for (const dish of dishes) {
+    const name = dish.name.replace(/\s*\((Regular|Combo|Special|Large)\)\s*$/i, "").trim();
+    const key = `${dish.restaurantId.trim().toLowerCase()}::${name.toLowerCase()}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, name, items: [] };
+      groups.set(key, group);
+    }
+
+    const variantKey = dish.variant?.trim().toLowerCase() || "standard";
+    if (!group.items.some((item) => (item.variant?.trim().toLowerCase() || "standard") === variantKey)) {
+      group.items.push(dish);
+    }
+  }
+  return [...groups.values()];
+}
+
 export function getDishAllergenConflicts(dish: DishRecommendation, allergens: string[]): string[] {
   const allergenSet = new Set(allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean));
   const dishAllergens = new Set(dish.allergens.map((allergen) => allergen.trim().toLowerCase()));

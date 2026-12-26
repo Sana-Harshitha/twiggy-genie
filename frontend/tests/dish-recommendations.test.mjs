@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterDishRecommendations, sortDishRecommendations } from "../src/dishRecommendations.ts";
+import { filterDishRecommendations, groupDishVariants, sortDishRecommendations } from "../src/dishRecommendations.ts";
 import { normalizeDishRecommendation } from "../src/recommendations.ts";
 
 function dish(id, price, overrides = {}) {
@@ -85,4 +85,29 @@ test("allergen matching catches saved allergens in dish names even when metadata
   );
 
   assert.deepEqual(visible.map((item) => item.id), ["Fruit Custard"]);
+});
+
+test("dish variants group by restaurant and base name without duplicate variant options", () => {
+  const groups = groupDishVariants([
+    dish("Fruit-Regular", 120, { name: "Fruit Custard", variant: "Regular" }),
+    dish("Fruit-Regular-Duplicate", 130, { name: "Fruit Custard", variant: "Regular" }),
+    dish("Fruit-Combo", 180, { name: "Fruit Custard", variant: "Combo" }),
+    dish("Other-Restaurant", 120, { name: "Fruit Custard", restaurantId: "R002", variant: "Regular" }),
+  ]);
+
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups[0].items.map((item) => item.id), ["Fruit-Regular", "Fruit-Combo"]);
+  assert.equal(groups[1].items.length, 1);
+});
+
+test("normalization extracts known variant suffixes from dish names", () => {
+  const recommendation = normalizeDishRecommendation({
+    allowed_for_profile: true,
+    dish_id: "D0001",
+    restaurant_id: "R001",
+    name: "Fruit Custard (Large)",
+  });
+
+  assert.equal(recommendation.name, "Fruit Custard");
+  assert.equal(recommendation.variant, "Large");
 });
