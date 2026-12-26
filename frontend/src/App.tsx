@@ -538,7 +538,13 @@ export default function App() {
           <span className="brand-mark">t</span>
           <span>Twiggy <b>Genie</b></span>
         </a>
-        <div className="topbar-location"><span>⌖</span><div><small>Delivering to</small><strong>{profile.city}</strong></div></div>
+        <div className="topbar-location">
+          <span aria-hidden="true">⌖</span>
+          <div>
+            <small>Delivering to {profile.city}</small>
+            <strong>{profile.delivery_address || "Add delivery address"}</strong>
+          </div>
+        </div>
         <nav className="topbar-actions" aria-label="Your cart and orders">
           <button
             type="button"
