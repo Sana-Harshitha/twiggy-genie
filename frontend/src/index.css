@@ -223,12 +223,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-bottom: 1px solid #f0e8e1;
   background: rgba(255,255,255,0.86);
 }
-.topbar-location { display: flex; flex: 0 1 270px; min-width: 0; align-items: center; gap: 10px; margin-right: auto; padding-left: 18px; border-left: 1px solid var(--border); }
+.topbar-location { display: flex; flex: 0 1 270px; min-width: 0; align-items: center; gap: 10px; margin-right: auto; padding: 0 0 0 18px; border: 0; border-left: 1px solid var(--border); color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .topbar-actions { display: flex; align-items: center; gap: 7px; }
 .topbar-actions .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-dark); background: #fff4ed; }
 .topbar-count { display: inline-grid; min-width: 17px; height: 17px; place-items: center; margin-left: 3px; padding: 0 4px; border-radius: 999px; color: #665c53; background: #f7f1eb; font-size: 9px; }
-.topbar-location > span { color: var(--accent); font-size: 22px; }
-.topbar-location > div { min-width: 0; }
+.topbar-location > span:first-child { color: var(--accent); font-size: 22px; }
+.topbar-location > div { min-width: 0; flex: 1; }
+.topbar-location-cue { color: #a99c91; font-size: 19px; line-height: 1; transition: color 140ms ease, transform 140ms ease; }
+.topbar-location:hover .topbar-location-cue { color: var(--accent-dark); transform: translateX(2px); }
 .topbar-location small, .topbar-location strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-location small { color: var(--ink-muted); font-size: 9px; }
 .topbar-location strong { margin-top: 2px; font-size: 12px; }
@@ -292,9 +294,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-radius: 12px;
   background: #fffaf6;
 }
-.profile-account strong, .profile-account small { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-account strong { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-account strong { font-size: 11px; }
-.profile-account small { margin-top: 3px; color: var(--ink-muted); font-size: 9px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip {
   display: inline-flex;
@@ -309,7 +310,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .chip.tool { border-color: #f7d8c8; color: #a3482e; background: #fff4ed; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .field-inline { flex-direction: row; align-items: center; gap: 8px; }
 .field-inline input { width: 15px; min-height: auto; height: 15px; accent-color: var(--accent); }
-.account-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 13px; border-top: 1px solid #f2ebe5; }
+.account-actions { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin-top: 14px; padding-top: 13px; border-top: 1px solid #f2ebe5; }
+.delete-account { margin-top: 12px; }
 
 .chat-stream { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 17px 17px 34px; display: flex; flex-direction: column; gap: 14px; }
 .welcome-content { display: flex; flex-direction: column; gap: 20px; }

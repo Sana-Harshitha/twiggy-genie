@@ -530,13 +530,20 @@ export default function App() {
           <BrandMark />
           <span>Twiggy <b>Genie</b></span>
         </a>
-        <div className="topbar-location">
+        <button
+          type="button"
+          className="topbar-location"
+          aria-label="Edit delivery address and city"
+          title="Edit delivery address and city"
+          onClick={() => document.getElementById("address")?.focus()}
+        >
           <span aria-hidden="true">⌖</span>
           <div>
             <small>Delivering to {profile.city}</small>
             <strong>{profile.delivery_address || "Add delivery address"}</strong>
           </div>
-        </div>
+          <span className="topbar-location-cue" aria-hidden="true">›</span>
+        </button>
         <nav className="topbar-actions" aria-label="Your cart and orders">
           <button
             type="button"

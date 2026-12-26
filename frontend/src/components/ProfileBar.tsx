@@ -55,7 +55,7 @@ export function ProfileBar({
       <div className="panel-body">
         <div className="profile-account">
           <span className="account-avatar">{accountEmail.slice(0, 1).toUpperCase() || "G"}</span>
-          <span><strong>Signed in</strong><small>{accountEmail}</small></span>
+          <span><strong>Signed in</strong></span>
         </div>
         <div className="field">
           <label htmlFor="diet">Diet</label>
@@ -147,10 +147,10 @@ export function ProfileBar({
           <button type="button" className="btn" onClick={onSignOut} disabled={accountBusy}>
             Sign out
           </button>
-          <button type="button" className="text-button danger-text" onClick={onDeleteAccount} disabled={accountBusy}>
-            Delete account
-          </button>
         </div>
+        <button type="button" className="text-button danger-text delete-account" onClick={onDeleteAccount} disabled={accountBusy}>
+          Delete account
+        </button>
       </div>
     </aside>
   );
