@@ -24,7 +24,7 @@ export function RecommendationCards({ recommendations, onAddDish }: Props) {
       {recommendations.map((item) =>
         item.kind === "restaurant" ? (
           <article className="recommendation-card" key={`restaurant-${item.id}`}>
-            <span className="recommendation-kicker">RESTAURANT</span>
+            <span className="recommendation-kicker">Restaurant</span>
             <h3>{item.name}</h3>
             <p>{item.cuisine} · {item.city}</p>
             <div className="recommendation-meta">
@@ -38,7 +38,7 @@ export function RecommendationCards({ recommendations, onAddDish }: Props) {
           </article>
         ) : (
           <article className="recommendation-card" key={`dish-${item.id}`}>
-            <span className="recommendation-kicker">DISH</span>
+            <span className="recommendation-kicker">Dish</span>
             <h3>{item.name}</h3>
             <p>{item.restaurantName} · {item.city}</p>
             <div className="recommendation-meta">

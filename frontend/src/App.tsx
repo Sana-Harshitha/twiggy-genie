@@ -45,27 +45,27 @@ const INITIAL_PROFILE: UserProfile = {
 };
 
 const QUICK_PROMPTS = [
-  "Show 2 open veg options under INR 300 in Bengaluru",
-  "Suggest a light Jain lunch in Mumbai",
-  "Preview a high-value party order above INR 2,000",
+  "Find a vegetarian meal under ₹300",
+  "Suggest a light Jain lunch",
+  "Plan dinner for four under ₹2,000",
 ];
 
 const FOOD_CARDS = [
   {
     title: "Fresh & feel-good",
-    detail: "Colorful bowls, bright flavors",
+    detail: "Bright bowls, crisp greens",
     prompt: "Suggest a fresh, healthy lunch under INR 400",
     image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=700&q=80",
   },
   {
     title: "Comfort classics",
-    detail: "A cozy favorite is calling",
+    detail: "Warm, familiar favorites",
     prompt: "Find me a comforting dinner under INR 500",
     image: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80",
   },
   {
     title: "A little celebration",
-    detail: "Make tonight feel special",
+    detail: "Good food to share tonight",
     prompt: "Preview a party order for four people",
     image: "https://images.unsplash.com/photo-1547595628-c61a29f496f0?auto=format&fit=crop&w=700&q=80",
   },
@@ -587,7 +587,7 @@ export default function App() {
       <main className="panel">
         <div className="panel-header">
           <div>
-            <span className="panel-kicker">YOUR PERSONAL FOOD ASSISTANT</span>
+            <span className="panel-kicker">Your food, your way</span>
             <strong className="panel-title">What sounds good today?</strong>
           </div>
           {loading && (
@@ -608,13 +608,12 @@ export default function App() {
                   alt="A spread of delicious meals ready to share"
                 />
                 <div className="delivery-hero-copy">
-                  <span className="hero-pill">A GOOD DAY STARTS HERE</span>
-                  <h2>Something delicious<br />is just around the corner.</h2>
-                  <p>Tell us what you’re craving. We’ll find your kind of good.</p>
+                  <h2>Good food is closer<br />than you think.</h2>
+                  <p>Tell us what sounds good. We’ll find a favorite nearby.</p>
                 </div>
               </section>
               <div className="welcome-section-title">
-                <div><span className="panel-kicker">A LITTLE INSPIRATION</span><h3>Pick your mood</h3></div>
+                <div><span className="panel-kicker">A little inspiration</span><h3>Pick your mood</h3></div>
                 <span>Made for you</span>
               </div>
               <div className="food-card-grid">
@@ -632,7 +631,7 @@ export default function App() {
                 ))}
               </div>
               <div className="prompt-suggestions">
-                <span>Or try asking</span>
+                <span>Try asking</span>
                 {QUICK_PROMPTS.map((prompt) => (
                   <button key={prompt} type="button" className="suggestion-chip" onClick={() => void sendPrompt(prompt)}>
                     {prompt}<span aria-hidden="true">→</span>

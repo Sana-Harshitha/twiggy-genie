@@ -44,7 +44,7 @@ export function ProfileBar({
     <aside className="panel">
       <div className="panel-header">
         <div>
-          <strong>Profile & Guardrails</strong>
+          <strong>Your preferences</strong>
           <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
             {mockMode ? "Mock SSE Mode" : hasToken ? "Your account is ready" : "Sign in to chat"}
           </div>
