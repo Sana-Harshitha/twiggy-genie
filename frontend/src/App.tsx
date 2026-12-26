@@ -672,6 +672,7 @@ export default function App() {
               <MessageBubble
                 key={m.id}
                 message={m}
+                budget={profile.budget}
                 isStreaming={loading && idx === messages.length - 1 && m.role === "assistant"}
                 onAddDish={(dishId) => void handleAddDish(dishId)}
               />

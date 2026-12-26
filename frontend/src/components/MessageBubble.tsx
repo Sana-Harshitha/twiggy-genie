@@ -4,11 +4,12 @@ import { RecommendationCards } from "./RecommendationCards";
 
 interface Props {
   message: ChatMessage;
+  budget: number;
   isStreaming?: boolean;
   onAddDish: (dishId: string) => void;
 }
 
-export function MessageBubble({ message, isStreaming, onAddDish }: Props) {
+export function MessageBubble({ message, budget, isStreaming, onAddDish }: Props) {
   return (
     <div className={`msg ${message.role}`}>
       {message.role === "assistant" && message.tools.length > 0 && (
@@ -24,7 +25,7 @@ export function MessageBubble({ message, isStreaming, onAddDish }: Props) {
         {message.content || (isStreaming ? "Thinking..." : "")}
       </div>
       {message.recommendations && message.recommendations.length > 0 && (
-        <RecommendationCards recommendations={message.recommendations} onAddDish={onAddDish} />
+        <RecommendationCards recommendations={message.recommendations} budget={budget} onAddDish={onAddDish} />
       )}
     </div>
   );
