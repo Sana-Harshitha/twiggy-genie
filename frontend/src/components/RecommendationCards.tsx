@@ -1,19 +1,53 @@
 // Why this file exists: present tool-backed restaurant and dish results as clear, actionable cards.
 import { useId, useState } from "react";
-import type { DishRecommendation, Recommendation, RestaurantRecommendation } from "../types";
+import type {
+  DietType,
+  DishRecommendation,
+  DishRecommendationPage,
+  DishSearchFilters,
+  DishSortBy,
+  Recommendation,
+  RestaurantRecommendation,
+} from "../types";
 
 interface Props {
   recommendations: Recommendation[];
   budget: number;
+  city: string;
+  diet: DietType;
+  allergens: string[];
+  canFetchFromDb: boolean;
+  onFetchMoreDishes: (
+    filters: Omit<DishSearchFilters, "city" | "diet">,
+  ) => Promise<DishRecommendationPage>;
   onAddDish: (dishId: string) => void;
 }
 
-type SortBy = "relevance" | "price-asc" | "price-desc" | "eta" | "rating";
+interface DbPageState {
+  queryKey: string;
+  items: DishRecommendation[];
+  nextOffset: number;
+  hasMore: boolean;
+  loading: boolean;
+  error: string | null;
+}
 
 function compareNullableNumbers(left: number | null, right: number | null): number {
   if (left === null) return right === null ? 0 : 1;
   if (right === null) return -1;
   return left - right;
+}
+
+function matchesDiet(dish: DishRecommendation, diet: DietType): boolean {
+  if (diet === "veg") return dish.dietType === "veg";
+  if (diet === "jain") return dish.dietType === "veg" && dish.jainFriendly;
+  if (diet === "eggetarian") return dish.dietType === "veg" || dish.dietType === "egg";
+  return dish.dietType !== "unknown";
+}
+
+function matchesAllergens(dish: DishRecommendation, allergens: Set<string>): boolean {
+  if (dish.dietType === "egg" && allergens.has("egg")) return false;
+  return !dish.allergens.some((allergen) => allergens.has(allergen.trim().toLowerCase()));
 }
 
 function ClockIcon() {
@@ -25,36 +59,88 @@ function ClockIcon() {
   );
 }
 
-export function RecommendationCards({ recommendations, budget, onAddDish }: Props) {
+export function RecommendationCards({
+  recommendations,
+  budget,
+  city,
+  diet,
+  allergens,
+  canFetchFromDb,
+  onFetchMoreDishes,
+  onAddDish,
+}: Props) {
   const [selectedDishId, setSelectedDishId] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortBy>("relevance");
+  const [sortBy, setSortBy] = useState<DishSortBy>("relevance");
   const [underBudget, setUnderBudget] = useState(false);
   const [maxPrice, setMaxPrice] = useState("");
   const [restaurantFilter, setRestaurantFilter] = useState("");
   const [variantFilter, setVariantFilter] = useState("");
   const [minRating, setMinRating] = useState("");
   const filterId = useId();
-
-  const restaurantRecommendations = recommendations.filter(
-    (item): item is RestaurantRecommendation => item.kind === "restaurant",
-  );
-  const dishRecommendations = recommendations.filter(
-    (item): item is DishRecommendation => item.kind === "dish" && item.allowed,
-  );
-  const restaurantNames = [...new Set(dishRecommendations.map((item) => item.restaurantName))]
-    .sort((left, right) => left.localeCompare(right));
-  const variants = [...new Set(dishRecommendations.flatMap((item) => item.variant ? [item.variant] : []))]
-    .sort((left, right) => left.localeCompare(right));
+  const allergensSet = new Set(allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean));
+  const normalizedCity = city.trim().toLowerCase();
   const parsedMaxPrice = maxPrice.trim() ? Number(maxPrice) : null;
   const effectiveMaxPrice = parsedMaxPrice !== null && Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0
     ? parsedMaxPrice
     : null;
-  const effectiveMinRating = minRating ? Number(minRating) : null;
+  const parsedMinRating = minRating ? Number(minRating) : null;
+  const effectiveMinRating = parsedMinRating !== null && Number.isFinite(parsedMinRating)
+    ? parsedMinRating
+    : null;
+  const dbQueryKey = JSON.stringify({
+    city,
+    diet,
+    allergens: [...allergensSet].sort(),
+    maxPrice: effectiveMaxPrice,
+    underBudget,
+    minRating: effectiveMinRating,
+    restaurantFilter,
+    sortBy,
+  });
+  const [dbPageState, setDbPageState] = useState<DbPageState>({
+    queryKey: dbQueryKey,
+    items: [],
+    nextOffset: 0,
+    hasMore: true,
+    loading: false,
+    error: null,
+  });
+  const queryMatchesDbState = dbPageState.queryKey === dbQueryKey;
+  const fetchedDishes = queryMatchesDbState ? dbPageState.items : [];
+  const dbNextOffset = queryMatchesDbState ? dbPageState.nextOffset : 0;
+  const dbHasMore = queryMatchesDbState ? dbPageState.hasMore : true;
+  const dbLoading = queryMatchesDbState && dbPageState.loading;
+  const dbError = queryMatchesDbState ? dbPageState.error : null;
+
+  const sourceDishes = recommendations.filter(
+    (item): item is DishRecommendation => item.kind === "dish" && item.allowed,
+  );
+  const combinedDishes = [...new Map(
+    [...sourceDishes, ...fetchedDishes].map((item) => [item.dishId, item]),
+  ).values()];
+  const dishRecommendations = combinedDishes.filter((item) => (
+    (!normalizedCity || item.city.trim().toLowerCase() === normalizedCity)
+    && matchesDiet(item, diet)
+    && matchesAllergens(item, allergensSet)
+  ));
+  const restaurantRecommendations = recommendations.filter(
+    (item): item is RestaurantRecommendation => (
+      item.kind === "restaurant"
+      && (!normalizedCity || item.city.trim().toLowerCase() === normalizedCity)
+    ),
+  );
+  const restaurantOptions = [...new Map(
+    dishRecommendations.map((item) => [item.restaurantId, item.restaurantName]),
+  ).entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+  const variants = [...new Set(dishRecommendations.flatMap((item) => item.variant ? [item.variant] : []))]
+    .sort((left, right) => left.localeCompare(right));
 
   const filteredDishes = dishRecommendations.filter((item) => (
     (!underBudget || (item.price !== null && item.price <= budget))
     && (effectiveMaxPrice === null || (item.price !== null && item.price <= effectiveMaxPrice))
-    && (!restaurantFilter || item.restaurantName === restaurantFilter)
+    && (!restaurantFilter || item.restaurantId === restaurantFilter)
     && (!variantFilter || item.variant === variantFilter)
     && (effectiveMinRating === null || item.rating >= effectiveMinRating)
   ));
@@ -75,6 +161,8 @@ export function RecommendationCards({ recommendations, budget, onAddDish }: Prop
   const hasActiveFilters = underBudget || Boolean(
     maxPrice || restaurantFilter || variantFilter || minRating || sortBy !== "relevance",
   );
+  const showFilterPanel = sourceDishes.length > 0 || fetchedDishes.length > 0;
+
   function resetFilters() {
     setSortBy("relevance");
     setUnderBudget(false);
@@ -84,9 +172,52 @@ export function RecommendationCards({ recommendations, budget, onAddDish }: Prop
     setMinRating("");
   }
 
+  async function fetchNextPage() {
+    if (!canFetchFromDb || dbLoading || !dbHasMore) return;
+    const requestKey = dbQueryKey;
+    setDbPageState((current) => ({
+      queryKey: requestKey,
+      items: current.queryKey === requestKey ? current.items : [],
+      nextOffset: current.queryKey === requestKey ? current.nextOffset : 0,
+      hasMore: current.queryKey === requestKey ? current.hasMore : true,
+      loading: true,
+      error: null,
+    }));
+    try {
+      const page = await onFetchMoreDishes({
+        maxPrice: effectiveMaxPrice,
+        underBudget,
+        minRating: effectiveMinRating,
+        restaurantId: restaurantFilter || null,
+        sortBy,
+        offset: dbNextOffset,
+        limit: 20,
+      });
+      setDbPageState((current) => {
+        if (current.queryKey !== requestKey) return current;
+        return {
+          ...current,
+          items: [...new Map(
+            [...current.items, ...page.items].map((item) => [item.dishId, item]),
+          ).values()],
+          nextOffset: page.next_offset,
+          hasMore: page.has_more,
+        };
+      });
+    } catch (error) {
+      setDbPageState((current) => current.queryKey !== requestKey
+        ? current
+        : { ...current, error: error instanceof Error ? error.message : "Could not fetch more dishes." });
+    } finally {
+      setDbPageState((current) => current.queryKey !== requestKey
+        ? current
+        : { ...current, loading: false });
+    }
+  }
+
   return (
     <>
-      {dishRecommendations.length > 0 && (
+      {showFilterPanel && (
         <section className="dish-filter-panel" aria-label="Filter and sort dish recommendations">
           <div className="dish-filter-heading">
             <strong>Filter &amp; Sort</strong>
@@ -97,7 +228,7 @@ export function RecommendationCards({ recommendations, budget, onAddDish }: Prop
           <div className="dish-filter-controls">
             <label htmlFor={`${filterId}-sort`}>
               Sort by
-              <select id={`${filterId}-sort`} value={sortBy} onChange={(event) => setSortBy(event.target.value as SortBy)}>
+              <select id={`${filterId}-sort`} value={sortBy} onChange={(event) => setSortBy(event.target.value as DishSortBy)}>
                 <option value="relevance">Relevance</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
@@ -129,7 +260,9 @@ export function RecommendationCards({ recommendations, budget, onAddDish }: Prop
                 onChange={(event) => setRestaurantFilter(event.target.value)}
               >
                 <option value="">All restaurants</option>
-                {restaurantNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                {restaurantOptions.map((restaurant) => (
+                  <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>
+                ))}
               </select>
             </label>
             {variants.length > 0 && (
@@ -152,9 +285,26 @@ export function RecommendationCards({ recommendations, budget, onAddDish }: Prop
             <button type="button" className="btn dish-filter-reset" onClick={resetFilters} disabled={!hasActiveFilters}>
               Reset
             </button>
+            {canFetchFromDb && (
+              <button
+                type="button"
+                className="btn dish-fetch-more"
+                onClick={() => void fetchNextPage()}
+                disabled={dbLoading || !dbHasMore}
+              >
+                {dbLoading ? "Fetching..." : dbHasMore ? "Fetch more from DB" : "No more dishes"}
+              </button>
+            )}
           </div>
         </section>
       )}
+      {showFilterPanel && sortedDishes.length === 0 && (
+        <p className="empty-recommendations">
+          No dishes match your current filters.
+          <button type="button" className="text-button" onClick={resetFilters}>Clear filters</button>
+        </p>
+      )}
+      {dbError && <p className="dish-fetch-error" role="alert">{dbError}</p>}
       <div className="recommendation-grid" aria-label="Food and restaurant recommendations">
       {[...restaurantRecommendations, ...sortedDishes].map((item) =>
         item.kind === "restaurant" ? (

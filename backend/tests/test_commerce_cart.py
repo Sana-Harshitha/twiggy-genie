@@ -149,6 +149,80 @@ class MultiRestaurantCartTests(unittest.TestCase):
         self.assertIsNone(dish["distance_km"])
         self.assertIsInstance(dish["eta_minutes"], int)
 
+    def test_search_dishes_filters_sorts_and_paginates(self) -> None:
+        self.db.add(
+            Dish(
+                id="D0003",
+                restaurant_id="R001",
+                name="Veg Thali",
+                veg_type="veg",
+                jain_friendly=True,
+                spice_level=1,
+                allergens=[],
+                price=343,
+                prep_minutes=20,
+                rating=4.8,
+            )
+        )
+        self.db.commit()
+
+        page = commerce.search_dishes(
+            self.db,
+            self.user,
+            city="Bengaluru",
+            max_price=400,
+            sort_by="price-asc",
+            offset=1,
+            limit=1,
+        )
+
+        self.assertEqual(page["total"], 3)
+        self.assertEqual(page["items"][0]["dish_id"], "D0003")
+        self.assertTrue(page["has_more"])
+        self.assertEqual(page["next_offset"], 2)
+
+        under_max_price = commerce.search_dishes(self.db, self.user, max_price=300)
+        self.assertEqual([dish["dish_id"] for dish in under_max_price["items"]], ["D0001"])
+
+    def test_search_dishes_never_relaxes_saved_diet_or_allergens(self) -> None:
+        self.user.allergens = ["peanut"]
+        self.db.add_all(
+            [
+                Dish(
+                    id="D0003",
+                    restaurant_id="R001",
+                    name="Peanut Noodles",
+                    veg_type="veg",
+                    jain_friendly=True,
+                    spice_level=1,
+                    allergens=["peanut"],
+                    price=250,
+                    prep_minutes=15,
+                    rating=4.4,
+                ),
+                Dish(
+                    id="D0004",
+                    restaurant_id="R001",
+                    name="Chicken Bowl",
+                    veg_type="nonveg",
+                    jain_friendly=False,
+                    spice_level=1,
+                    allergens=[],
+                    price=250,
+                    prep_minutes=15,
+                    rating=4.4,
+                ),
+            ]
+        )
+        self.db.commit()
+
+        page = commerce.search_dishes(self.db, self.user, diet="nonveg")
+        ids = {dish["dish_id"] for dish in page["items"]}
+
+        self.assertNotIn("D0003", ids)
+        self.assertNotIn("D0004", ids)
+        self.assertEqual(ids, {"D0001", "D0002"})
+
 
 if __name__ == "__main__":
     unittest.main()

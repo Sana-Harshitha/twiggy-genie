@@ -3,7 +3,7 @@
 import math
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -18,6 +18,7 @@ from app.models import CartItem, Dish, Order, OrderConfirmation, Restaurant, Use
 CONFIRMATION_TTL_MINUTES = 5
 ORDER_STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 AVG_SPEED_KMPH = 24.0
+DishSortBy = Literal["relevance", "price-asc", "price-desc", "eta", "rating"]
 
 CITY_COORDS: dict[str, tuple[float, float]] = {
     "bengaluru": (12.9716, 77.5946),
@@ -50,21 +51,26 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def compute_eta_minutes(restaurant: Restaurant, user: User, max_prep_minutes: int = 20) -> int:
+def compute_eta_minutes(
+    restaurant: Restaurant,
+    user: User,
+    max_prep_minutes: int = 20,
+    city: str | None = None,
+) -> int:
     if user.lat is not None and user.lng is not None:
         u_lat, u_lng = float(user.lat), float(user.lng)
     else:
-        u_lat, u_lng = CITY_COORDS.get((user.city or "").strip().lower(), (restaurant.lat, restaurant.lng))
+        u_lat, u_lng = CITY_COORDS.get((city or user.city or "").strip().lower(), (restaurant.lat, restaurant.lng))
     dist_km = haversine_km(float(restaurant.lat), float(restaurant.lng), u_lat, u_lng)
     travel_minutes = (dist_km / AVG_SPEED_KMPH) * 60.0
     return max(10, int(math.ceil(max_prep_minutes + travel_minutes)))
 
 
-def compute_distance_km(restaurant: Restaurant, user: User) -> float | None:
+def compute_distance_km(restaurant: Restaurant, user: User, city: str | None = None) -> float | None:
     if user.lat is not None and user.lng is not None:
         u_lat, u_lng = float(user.lat), float(user.lng)
     else:
-        coordinates = CITY_COORDS.get((user.city or "").strip().lower())
+        coordinates = CITY_COORDS.get((city or user.city or "").strip().lower())
         if coordinates is None:
             return None
         u_lat, u_lng = coordinates
@@ -196,6 +202,118 @@ def get_menu(
             "description": sanitize_description(restaurant.description),
         },
         "dishes": items,
+    }
+
+
+def search_dishes(
+    db: Session,
+    user: User,
+    city: str | None = None,
+    diet: str | None = None,
+    max_price: float | None = None,
+    under_budget: bool = False,
+    min_rating: float | None = None,
+    restaurant_id: str | None = None,
+    sort_by: DishSortBy = "relevance",
+    offset: int = 0,
+    limit: int = 20,
+) -> dict[str, Any]:
+    target_city = (city or user.city or "").strip()
+    price_limit = max_price
+    if under_budget:
+        price_limit = min(price_limit, float(user.budget)) if price_limit is not None else float(user.budget)
+
+    query = (
+        db.query(Dish, Restaurant)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .filter(Restaurant.city.ilike(target_city), Restaurant.is_open.is_(True))
+    )
+    if price_limit is not None:
+        query = query.filter(Dish.price <= price_limit)
+    if min_rating is not None:
+        query = query.filter(Dish.rating >= min_rating)
+    if restaurant_id:
+        query = query.filter(Dish.restaurant_id == restaurant_id)
+
+    items: list[dict[str, Any]] = []
+    for dish, restaurant in query.all():
+        allowed, _ = check_dish_allowed(dish, diet=user.diet, allergens=user.allergens)
+        if not allowed:
+            continue
+        if diet is not None:
+            matches_requested_diet, _ = check_dish_allowed(
+                dish,
+                diet=diet,
+                allergens=user.allergens,
+            )
+            if not matches_requested_diet:
+                continue
+
+        items.append(
+            {
+                "id": dish.id,
+                "dish_id": dish.id,
+                "restaurant_id": restaurant.id,
+                "name": dish.name,
+                "diet_type": dish.veg_type,
+                "veg_type": dish.veg_type,
+                "jain_friendly": bool(dish.jain_friendly),
+                "spice_level": int(dish.spice_level),
+                "allergens": list(dish.allergens or []),
+                "price": float(dish.price),
+                "price_inr": float(dish.price),
+                "prep_minutes": int(dish.prep_minutes),
+                "eta_minutes": compute_eta_minutes(
+                    restaurant,
+                    user,
+                    max_prep_minutes=int(dish.prep_minutes),
+                    city=target_city,
+                ),
+                "distance_km": compute_distance_km(restaurant, user, city=target_city),
+                "rating": float(dish.rating),
+                "restaurant_name": restaurant.name,
+                "restaurant_rating": float(restaurant.rating),
+                "city": restaurant.city,
+                "variant": getattr(dish, "variant", None),
+                "allowed_for_profile": True,
+                "guardrail_reasons": [],
+            }
+        )
+
+    if sort_by == "price-asc":
+        items.sort(key=lambda item: (item["price_inr"], item["dish_id"]))
+    elif sort_by == "price-desc":
+        items.sort(key=lambda item: (-item["price_inr"], item["dish_id"]))
+    elif sort_by == "eta":
+        items.sort(
+            key=lambda item: (
+                item["eta_minutes"],
+                item["distance_km"] if item["distance_km"] is not None else math.inf,
+                item["dish_id"],
+            )
+        )
+    elif sort_by == "rating":
+        items.sort(key=lambda item: (-item["rating"], item["dish_id"]))
+    else:
+        items.sort(
+            key=lambda item: (
+                -item["rating"],
+                -item["restaurant_rating"],
+                item["eta_minutes"],
+                item["dish_id"],
+            )
+        )
+
+    total = len(items)
+    page = items[offset : offset + limit]
+    next_offset = offset + len(page)
+    return {
+        "items": page,
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "next_offset": next_offset,
+        "has_more": next_offset < total,
     }
 
 

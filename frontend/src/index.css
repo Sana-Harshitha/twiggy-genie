@@ -520,6 +520,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dish-filter-toggle { display: flex; min-height: 34px; align-items: center; gap: 7px; color: #514840; font-size: 10px; font-weight: 600; }
 .dish-filter-toggle input { margin: 0; accent-color: var(--accent); }
 .dish-filter-reset { min-height: 34px; padding: 6px 10px; }
+.dish-fetch-more { min-height: 34px; padding: 6px 10px; }
+.empty-recommendations { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--ink-muted); font-size: 11px; }
+.dish-fetch-error { margin: 0; color: var(--err-ink); font-size: 11px; line-height: 1.45; }
 
 @media (max-width: 1120px) {
   .app-shell { grid-template-columns: 245px minmax(0, 1fr); }

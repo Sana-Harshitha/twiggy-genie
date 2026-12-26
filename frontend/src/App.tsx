@@ -7,6 +7,7 @@ import {
   deleteAccount,
   fetchAccount,
   fetchCart,
+  fetchMoreDishes as fetchDishesFromDb,
   fetchOrders,
   loginAccount,
   placeRestaurantOrder,
@@ -23,11 +24,14 @@ import { CartPanel } from "./components/CartPanel";
 import { MessageBubble } from "./components/MessageBubble";
 import { ProfileBar } from "./components/ProfileBar";
 import { StatusBanner } from "./components/StatusBanner";
+import { normalizeDishRecommendation } from "./recommendations";
 import type {
   AgentToolResult,
   CartSnapshot,
   ChatMessage,
   DishRecommendation,
+  DishRecommendationPage,
+  DishSearchFilters,
   OrderPreview,
   OrderRecord,
   Recommendation,
@@ -90,10 +94,6 @@ function finiteNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function normalizedString(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
 function asksForRestaurants(message: string): boolean {
   return (
     /\brestaurants?\b/i.test(message) ||
@@ -135,43 +135,9 @@ function extractRecommendations(
     if (toolResult.tool === "get_menu" && Array.isArray(result.dishes)) {
       const restaurant = asRecord(result.restaurant);
       if (!restaurant || typeof restaurant.id !== "string") continue;
-      const restaurantId = restaurant.id;
-      const restaurantName = normalizedString(restaurant.name) ?? restaurantId;
-      const city = normalizedString(restaurant.city) ?? "";
-      const restaurantEta = finiteNumber(restaurant.eta_minutes);
       for (const value of result.dishes) {
-        const row = asRecord(value);
-        const dishId = row && (normalizedString(row.dish_id) ?? normalizedString(row.id));
-        if (!row || !dishId || row.allowed_for_profile !== true) continue;
-        const dietType = normalizedString(row.diet_type) ?? normalizedString(row.veg_type);
-        dishes.push({
-          kind: "dish",
-          id: dishId,
-          dishId,
-          name: normalizedString(row.name) ?? dishId,
-          restaurantId: normalizedString(row.restaurant_id) ?? restaurantId,
-          restaurantName: normalizedString(row.restaurant_name) ?? restaurantName,
-          city: normalizedString(row.city) ?? city,
-          price: finiteNumber(row.price_inr) ?? finiteNumber(row.price),
-          etaMinutes: finiteNumber(row.eta_minutes) ?? restaurantEta,
-          distanceKm: finiteNumber(row.distance_km) ?? finiteNumber(restaurant.distance_km),
-          rating: finiteNumber(row.rating) ?? 0,
-          restaurantRating: finiteNumber(row.restaurant_rating) ?? finiteNumber(restaurant.rating) ?? 0,
-          dietType: dietType === "veg" || dietType === "egg" || dietType === "nonveg"
-            ? dietType
-            : "unknown",
-          jainFriendly: row.jain_friendly === true,
-          spiceLevel: finiteNumber(row.spice_level),
-          prepMinutes: finiteNumber(row.prep_minutes),
-          allergens: Array.isArray(row.allergens)
-            ? row.allergens.filter((allergen): allergen is string => typeof allergen === "string")
-            : [],
-          variant: normalizedString(row.variant),
-          allowed: row.allowed_for_profile === true,
-          guardrailReasons: Array.isArray(row.guardrail_reasons)
-            ? row.guardrail_reasons.map(String)
-            : [],
-        });
+        const recommendation = normalizeDishRecommendation(value, restaurant);
+        if (recommendation) dishes.push(recommendation);
       }
     }
   }
@@ -542,6 +508,26 @@ export default function App() {
     void sendPrompt(input);
   }
 
+  async function handleFetchMoreDishes(
+    filters: Omit<DishSearchFilters, "city" | "diet">,
+  ): Promise<DishRecommendationPage> {
+    if (!token) throw new Error("Sign in to fetch more dishes.");
+    const page = await fetchDishesFromDb(token, {
+      ...filters,
+      city: profile.city,
+      diet: profile.diet,
+    });
+    const items = page.items
+      .map((item) => normalizeDishRecommendation(item))
+      .filter((item): item is DishRecommendation => item !== null);
+    return {
+      items,
+      total: page.total,
+      next_offset: page.next_offset,
+      has_more: page.has_more,
+    };
+  }
+
   if (authChecking) {
     return <div className="app-loading"><BrandMark /><p>Setting your table...</p></div>;
   }
@@ -673,6 +659,11 @@ export default function App() {
                 key={m.id}
                 message={m}
                 budget={profile.budget}
+                city={profile.city}
+                diet={profile.diet}
+                allergens={allergenInput.split(",").map((allergen) => allergen.trim()).filter(Boolean)}
+                canFetchFromDb={!mockMode}
+                onFetchMoreDishes={handleFetchMoreDishes}
                 isStreaming={loading && idx === messages.length - 1 && m.role === "assistant"}
                 onAddDish={(dishId) => void handleAddDish(dishId)}
               />

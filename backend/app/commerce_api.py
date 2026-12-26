@@ -1,18 +1,17 @@
 """Why this file exists: authenticated HTTP endpoints for cart, checkout, and order history."""
 
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import commerce
-from app.auth import get_current_user
+from app.auth import SUPPORTED_CITIES, get_current_user
 from app.db import get_db
 from app.models import Order, Restaurant, User
 
 router = APIRouter(prefix="/api", tags=["commerce"])
-
 
 class AddCartItemRequest(BaseModel):
     dish_id: str = Field(min_length=1, max_length=16)
@@ -26,6 +25,68 @@ class OrderPreviewRequest(BaseModel):
 class PlaceOrderRequest(BaseModel):
     confirmation_id: str = Field(min_length=1, max_length=64)
     confirm_high_value: bool = False
+
+
+class DishSearchItem(BaseModel):
+    id: str
+    dish_id: str
+    restaurant_id: str
+    name: str
+    diet_type: str
+    veg_type: str
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str]
+    price: float
+    price_inr: float
+    prep_minutes: int
+    eta_minutes: int
+    distance_km: float | None
+    rating: float
+    restaurant_name: str
+    restaurant_rating: float
+    city: str
+    variant: str | None = None
+    allowed_for_profile: Literal[True]
+    guardrail_reasons: list[str]
+
+
+class DishSearchPage(BaseModel):
+    items: list[DishSearchItem]
+    total: int
+    offset: int
+    limit: int
+    next_offset: int
+    has_more: bool
+
+
+@router.get("/recommendations/dishes", response_model=DishSearchPage)
+def search_recommended_dishes(
+    city: SUPPORTED_CITIES | None = None,
+    diet: Literal["veg", "jain", "eggetarian", "nonveg"] | None = None,
+    max_price: float | None = Query(default=None, ge=0),
+    under_budget: bool = False,
+    min_rating: float | None = Query(default=None, ge=0, le=5),
+    restaurant_id: str | None = Query(default=None, min_length=1, max_length=16),
+    sort_by: commerce.DishSortBy = "relevance",
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=50),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return commerce.search_dishes(
+        db=db,
+        user=user,
+        city=city,
+        diet=diet,
+        max_price=max_price,
+        under_budget=under_budget,
+        min_rating=min_rating,
+        restaurant_id=restaurant_id,
+        sort_by=sort_by,
+        offset=offset,
+        limit=limit,
+    )
 
 
 def _commerce_error(exc: ValueError | PermissionError) -> HTTPException:
