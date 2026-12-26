@@ -42,8 +42,13 @@ export function RecommendationCards({ recommendations, onAddDish }: Props) {
             <h3>{item.name}</h3>
             <p>{item.restaurantName} · {item.city}</p>
             <div className="recommendation-meta">
-              <strong>INR {item.price.toLocaleString("en-IN")}</strong>
-              <span><ClockIcon /> About {item.etaMinutes} min</span>
+              <strong>{item.price === null ? "Price unavailable" : `INR ${item.price.toLocaleString("en-IN")}`}</strong>
+              <span>
+                <ClockIcon />
+                {item.etaMinutes === null ? "ETA unavailable" : `About ${item.etaMinutes} min`}
+              </span>
+              <span>★ {item.rating.toFixed(1)}</span>
+              {item.distanceKm !== null && <span>{item.distanceKm.toFixed(1)} km away</span>}
             </div>
             <div className="recommendation-actions">
               {selectedDishId === item.id ? (

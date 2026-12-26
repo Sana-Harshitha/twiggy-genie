@@ -60,6 +60,17 @@ def compute_eta_minutes(restaurant: Restaurant, user: User, max_prep_minutes: in
     return max(10, int(math.ceil(max_prep_minutes + travel_minutes)))
 
 
+def compute_distance_km(restaurant: Restaurant, user: User) -> float | None:
+    if user.lat is not None and user.lng is not None:
+        u_lat, u_lng = float(user.lat), float(user.lng)
+    else:
+        coordinates = CITY_COORDS.get((user.city or "").strip().lower())
+        if coordinates is None:
+            return None
+        u_lat, u_lng = coordinates
+    return round(haversine_km(float(restaurant.lat), float(restaurant.lng), u_lat, u_lng), 2)
+
+
 def simulate_order_status(order: Order, db: Session) -> str:
     if order.status == "CANCELLED":
         return "CANCELLED"
@@ -140,15 +151,28 @@ def get_menu(
         items.append(
             {
                 "id": dish.id,
+                "dish_id": dish.id,
                 "restaurant_id": dish.restaurant_id,
                 "name": dish.name,
+                "diet_type": dish.veg_type,
                 "veg_type": dish.veg_type,
                 "jain_friendly": dish.jain_friendly,
                 "spice_level": dish.spice_level,
                 "allergens": list(dish.allergens or []),
-                "price": dish.price,
+                "price": float(dish.price),
+                "price_inr": float(dish.price),
                 "prep_minutes": dish.prep_minutes,
-                "rating": dish.rating,
+                "eta_minutes": compute_eta_minutes(
+                    restaurant,
+                    user,
+                    max_prep_minutes=int(dish.prep_minutes),
+                ),
+                "distance_km": compute_distance_km(restaurant, user),
+                "rating": float(dish.rating),
+                "restaurant_name": restaurant.name,
+                "restaurant_rating": float(restaurant.rating),
+                "city": restaurant.city,
+                "variant": getattr(dish, "variant", None),
                 "allowed_for_profile": allowed,
                 "guardrail_reasons": reasons,
             }
@@ -163,6 +187,7 @@ def get_menu(
             "is_open": restaurant.is_open,
             "open_hours": restaurant.open_hours,
             "rating": restaurant.rating,
+            "distance_km": compute_distance_km(restaurant, user),
             "eta_minutes": compute_eta_minutes(
                 restaurant,
                 user,

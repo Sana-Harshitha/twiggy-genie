@@ -104,13 +104,22 @@ export interface RestaurantRecommendation {
 export interface DishRecommendation {
   kind: "dish";
   id: string;
+  dishId: string;
   name: string;
   restaurantId: string;
   restaurantName: string;
   city: string;
-  price: number;
-  etaMinutes: number;
+  price: number | null;
+  etaMinutes: number | null;
+  distanceKm: number | null;
   rating: number;
+  restaurantRating: number;
+  dietType: "veg" | "egg" | "nonveg" | "unknown";
+  jainFriendly: boolean;
+  spiceLevel: number | null;
+  prepMinutes: number | null;
+  allergens: string[];
+  variant: string | null;
   allowed: boolean;
   guardrailReasons: string[];
 }

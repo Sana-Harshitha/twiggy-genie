@@ -126,6 +126,29 @@ class MultiRestaurantCartTests(unittest.TestCase):
 
         self.assertEqual([item["dish_id"] for item in cart["items"]], ["D0002"])
 
+    def test_get_menu_includes_normalized_dish_filter_fields(self) -> None:
+        menu = commerce.get_menu(self.db, self.user, "R001", only_allowed=True)
+        dish = menu["dishes"][0]
+
+        self.assertEqual(dish["dish_id"], "D0001")
+        self.assertEqual(dish["price_inr"], 250.0)
+        self.assertEqual(dish["diet_type"], "veg")
+        self.assertEqual(dish["restaurant_name"], "First Kitchen")
+        self.assertEqual(dish["city"], "Bengaluru")
+        self.assertEqual(dish["variant"], None)
+        self.assertIsInstance(dish["eta_minutes"], int)
+        self.assertIsInstance(dish["distance_km"], float)
+        self.assertTrue(dish["allowed_for_profile"])
+
+    def test_get_menu_uses_null_distance_for_unknown_location(self) -> None:
+        self.user.city = "Unknown City"
+
+        menu = commerce.get_menu(self.db, self.user, "R001", only_allowed=True)
+        dish = menu["dishes"][0]
+
+        self.assertIsNone(dish["distance_km"])
+        self.assertIsInstance(dish["eta_minutes"], int)
+
 
 if __name__ == "__main__":
     unittest.main()

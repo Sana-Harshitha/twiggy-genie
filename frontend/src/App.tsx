@@ -81,6 +81,19 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
+function finiteNumber(value: unknown): number | null {
+  const parsed = typeof value === "number"
+    ? value
+    : typeof value === "string" && value.trim()
+      ? Number(value)
+      : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizedString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 function asksForRestaurants(message: string): boolean {
   return (
     /\brestaurants?\b/i.test(message) ||
@@ -111,8 +124,8 @@ function extractRecommendations(
           name: String(row.name ?? row.id),
           city: String(row.city ?? ""),
           cuisine: String(row.cuisine ?? ""),
-          rating: Number(row.rating ?? 0),
-          etaMinutes: Number(row.eta_minutes ?? 0),
+          rating: finiteNumber(row.rating) ?? 0,
+          etaMinutes: finiteNumber(row.eta_minutes) ?? 0,
           isOpen: Boolean(row.is_open),
           priceBand: Number(row.price_band ?? 0),
         });
@@ -123,23 +136,38 @@ function extractRecommendations(
       const restaurant = asRecord(result.restaurant);
       if (!restaurant || typeof restaurant.id !== "string") continue;
       const restaurantId = restaurant.id;
-      const restaurantName = String(restaurant.name ?? restaurantId);
-      const city = String(restaurant.city ?? "");
-      const etaMinutes = Number(restaurant.eta_minutes ?? 0);
+      const restaurantName = normalizedString(restaurant.name) ?? restaurantId;
+      const city = normalizedString(restaurant.city) ?? "";
+      const restaurantEta = finiteNumber(restaurant.eta_minutes);
       for (const value of result.dishes) {
         const row = asRecord(value);
-        if (!row || typeof row.id !== "string" || row.allowed_for_profile !== true) continue;
+        const dishId = row && (normalizedString(row.dish_id) ?? normalizedString(row.id));
+        if (!row || !dishId || row.allowed_for_profile !== true) continue;
+        const dietType = normalizedString(row.diet_type) ?? normalizedString(row.veg_type);
         dishes.push({
           kind: "dish",
-          id: row.id,
-          name: String(row.name ?? row.id),
-          restaurantId,
-          restaurantName,
-          city,
-          price: Number(row.price ?? 0),
-          etaMinutes,
-          rating: Number(row.rating ?? 0),
-          allowed: true,
+          id: dishId,
+          dishId,
+          name: normalizedString(row.name) ?? dishId,
+          restaurantId: normalizedString(row.restaurant_id) ?? restaurantId,
+          restaurantName: normalizedString(row.restaurant_name) ?? restaurantName,
+          city: normalizedString(row.city) ?? city,
+          price: finiteNumber(row.price_inr) ?? finiteNumber(row.price),
+          etaMinutes: finiteNumber(row.eta_minutes) ?? restaurantEta,
+          distanceKm: finiteNumber(row.distance_km) ?? finiteNumber(restaurant.distance_km),
+          rating: finiteNumber(row.rating) ?? 0,
+          restaurantRating: finiteNumber(row.restaurant_rating) ?? finiteNumber(restaurant.rating) ?? 0,
+          dietType: dietType === "veg" || dietType === "egg" || dietType === "nonveg"
+            ? dietType
+            : "unknown",
+          jainFriendly: row.jain_friendly === true,
+          spiceLevel: finiteNumber(row.spice_level),
+          prepMinutes: finiteNumber(row.prep_minutes),
+          allergens: Array.isArray(row.allergens)
+            ? row.allergens.filter((allergen): allergen is string => typeof allergen === "string")
+            : [],
+          variant: normalizedString(row.variant),
+          allowed: row.allowed_for_profile === true,
           guardrailReasons: Array.isArray(row.guardrail_reasons)
             ? row.guardrail_reasons.map(String)
             : [],
