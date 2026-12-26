@@ -80,7 +80,19 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function extractRecommendations(toolResults: AgentToolResult[]): Recommendation[] {
+function asksForRestaurants(message: string): boolean {
+  return (
+    /\brestaurants?\b/i.test(message) ||
+    /\bfood places?\b/i.test(message) ||
+    /\bplaces?\s+to\s+(?:eat|dine|order)\b/i.test(message) ||
+    /\bwhere\s+can\s+i\s+(?:eat|dine)\b/i.test(message)
+  );
+}
+
+function extractRecommendations(
+  toolResults: AgentToolResult[],
+  userMessage: string,
+): Recommendation[] {
   const restaurants = new Map<string, RestaurantRecommendation>();
   const dishes: DishRecommendation[] = [];
 
@@ -135,7 +147,10 @@ function extractRecommendations(toolResults: AgentToolResult[]): Recommendation[
     }
   }
 
-  return [...restaurants.values(), ...dishes];
+  return [
+    ...(asksForRestaurants(userMessage) ? restaurants.values() : []),
+    ...dishes,
+  ];
 }
 
 export default function App() {
@@ -447,7 +462,7 @@ export default function App() {
       }
 
       if (evt.tool_results) {
-        recommendations = extractRecommendations(evt.tool_results);
+        recommendations = extractRecommendations(evt.tool_results, trimmed);
       }
 
       const toolName = evt.tool ?? evt.tool_name;
