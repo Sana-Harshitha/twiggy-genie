@@ -1,4 +1,4 @@
-"""Orchestrates Gemini-backed chat and tool execution for food-ordering requests."""
+"""Why this file exists: run the Gemini-backed conversation and dispatch its commerce tools."""
 
 import asyncio
 import json
@@ -169,7 +169,14 @@ TOOL_SCHEMAS = [
         },
     },
     {"name": "view_cart", "description": "View current cart items and subtotal.", "parameters": {"type": "object", "properties": {}}},
-    {"name": "preview_order", "description": "Generate a 5-min confirmation_id before placing an order.", "parameters": {"type": "object", "properties": {}}},
+    {
+        "name": "preview_order",
+        "description": "Generate a 5-min confirmation_id for one restaurant's cart items before placing that order.",
+        "parameters": {
+            "type": "object",
+            "properties": {"restaurant_id": {"type": "string"}},
+        },
+    },
     {
         "name": "place_order",
         "description": "Place an order using a valid confirmation_id.",

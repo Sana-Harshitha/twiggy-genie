@@ -1,0 +1,131 @@
+"""Why this file exists: verify multi-restaurant carts and restaurant-scoped checkout behavior."""
+
+import unittest
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import commerce
+from app.db import Base
+from app.models import Dish, Order, Restaurant, User
+
+
+class MultiRestaurantCartTests(unittest.TestCase):
+    def setUp(self) -> None:
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(bind=engine)
+        self.addCleanup(engine.dispose)
+        self.db = sessionmaker(bind=engine, expire_on_commit=False)()
+        self.addCleanup(self.db.close)
+
+        self.user = User(
+            email="cart-test@example.test",
+            password_hash="unused",
+            diet="veg",
+            allergens=[],
+            city="Bengaluru",
+            budget=1000,
+            delivery_address="Test Street",
+        )
+        restaurant_one = Restaurant(
+            id="R001",
+            name="First Kitchen",
+            city="Bengaluru",
+            cuisine="Indian",
+            description="",
+            lat=12.9716,
+            lng=77.5946,
+            rating=4.5,
+            open_hours="10:00-23:00",
+            is_open=True,
+            price_band=2,
+        )
+        restaurant_two = Restaurant(
+            id="R002",
+            name="Second Kitchen",
+            city="Bengaluru",
+            cuisine="Italian",
+            description="",
+            lat=12.98,
+            lng=77.6,
+            rating=4.2,
+            open_hours="10:00-23:00",
+            is_open=True,
+            price_band=2,
+        )
+        self.db.add_all([self.user, restaurant_one, restaurant_two])
+        self.db.flush()
+        self.db.add_all(
+            [
+                Dish(
+                    id="D0001",
+                    restaurant_id="R001",
+                    name="Rice Bowl",
+                    veg_type="veg",
+                    jain_friendly=True,
+                    spice_level=1,
+                    allergens=[],
+                    price=250,
+                    prep_minutes=15,
+                    rating=4.3,
+                ),
+                Dish(
+                    id="D0002",
+                    restaurant_id="R002",
+                    name="Pasta Bowl",
+                    veg_type="veg",
+                    jain_friendly=True,
+                    spice_level=1,
+                    allergens=[],
+                    price=350,
+                    prep_minutes=25,
+                    rating=4.4,
+                ),
+            ]
+        )
+        self.db.commit()
+
+    def test_cart_groups_restaurants_and_checkout_only_removes_ordered_group(self) -> None:
+        commerce.add_to_cart(self.db, self.user, "D0001")
+        commerce.add_to_cart(self.db, self.user, "D0002")
+
+        cart = commerce.view_cart(self.db, self.user)
+        self.assertEqual({group["restaurant_id"] for group in cart["groups"]}, {"R001", "R002"})
+        self.assertEqual(cart["subtotal"], 600)
+        self.assertIsNone(cart["restaurant_id"])
+
+        preview = commerce.preview_order(self.db, self.user, "R001")
+        self.assertEqual(preview["restaurant_id"], "R001")
+        self.assertEqual(preview["subtotal"], 250)
+        placed = commerce.place_order(self.db, self.user, preview["confirmation_id"])
+
+        remaining = commerce.view_cart(self.db, self.user)
+        self.assertEqual([group["restaurant_id"] for group in remaining["groups"]], ["R002"])
+        self.assertEqual(placed["restaurant_id"], "R001")
+
+        order = self.db.query(Order).filter(Order.id == placed["order_id"]).one()
+        self.assertEqual(order.user_id, self.user.id)
+
+    def test_multi_restaurant_cart_requires_a_restaurant_for_chat_preview(self) -> None:
+        commerce.add_to_cart(self.db, self.user, "D0001")
+        commerce.add_to_cart(self.db, self.user, "D0002")
+
+        with self.assertRaisesRegex(ValueError, "Choose a restaurant group"):
+            commerce.preview_order(self.db, self.user)
+
+    def test_remove_cart_item_keeps_other_restaurant_items(self) -> None:
+        commerce.add_to_cart(self.db, self.user, "D0001")
+        commerce.add_to_cart(self.db, self.user, "D0002")
+
+        cart = commerce.remove_from_cart(self.db, self.user, "D0001")
+
+        self.assertEqual([item["dish_id"] for item in cart["items"]], ["D0002"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,12 +1,14 @@
-// Renders a chat message and any associated tool activity.
+// Why this file exists: render assistant/user messages and their actionable food recommendations.
 import type { ChatMessage } from "../types";
+import { RecommendationCards } from "./RecommendationCards";
 
 interface Props {
   message: ChatMessage;
   isStreaming?: boolean;
+  onAddDish: (dishId: string) => void;
 }
 
-export function MessageBubble({ message, isStreaming }: Props) {
+export function MessageBubble({ message, isStreaming, onAddDish }: Props) {
   return (
     <div className={`msg ${message.role}`}>
       {message.role === "assistant" && message.tools.length > 0 && (
@@ -21,6 +23,9 @@ export function MessageBubble({ message, isStreaming }: Props) {
       <div className="bubble">
         {message.content || (isStreaming ? "Thinking..." : "")}
       </div>
+      {message.recommendations && message.recommendations.length > 0 && (
+        <RecommendationCards recommendations={message.recommendations} onAddDish={onAddDish} />
+      )}
     </div>
   );
 }

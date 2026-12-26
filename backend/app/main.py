@@ -1,4 +1,4 @@
-"""Creates the FastAPI application and mounts its API, chat, and MCP routes."""
+"""Why this file exists: configure FastAPI, mount application routes, and expose health/chat endpoints."""
 
 import json
 import os
@@ -29,6 +29,7 @@ _load_dotenv_if_present()
 from app.agent import run_agent_async
 from app.auth import decode_access_token, get_current_user
 from app.auth import router as auth_router
+from app.commerce_api import router as commerce_router
 from app.db import Base, engine
 from app.mcp_server import get_mcp_asgi_app
 from app.models import User
@@ -57,6 +58,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(commerce_router)
 
 
 class ChatMessage(BaseModel):
@@ -66,7 +68,6 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(default_factory=list)
-    profile_override: dict[str, Any] | None = None
 
 
 @app.get("/health")
@@ -95,9 +96,6 @@ async def chat_sse(
         "budget": user.budget,
         "delivery_address": user.delivery_address,
     }
-    if payload.profile_override:
-        profile.update(payload.profile_override)
-
     msg_dicts = [{"role": m.role, "content": m.content} for m in payload.messages]
 
     async def event_stream():

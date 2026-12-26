@@ -1,4 +1,4 @@
-// Shared client-side types for profiles, accounts, chat, and orders.
+// Why this file exists: define the typed data contracts shared by the UI and backend API.
 export type DietType = "veg" | "jain" | "eggetarian" | "nonveg";
 
 export interface UserProfile {
@@ -23,15 +23,104 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   tools: string[];
+  recommendations?: Recommendation[];
+}
+
+export interface CartItem {
+  dish_id: string;
+  name: string;
+  restaurant_id: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  prep_minutes: number;
+}
+
+export interface CartRestaurantGroup {
+  restaurant_id: string;
+  restaurant_name: string;
+  city: string;
+  items: CartItem[];
+  subtotal: number;
+  eta_minutes: number;
+  requires_high_value_confirm: boolean;
+}
+
+export interface CartSnapshot {
+  user_id: number;
+  restaurant_id: string | null;
+  items: CartItem[];
+  groups: CartRestaurantGroup[];
+  subtotal: number;
+  requires_high_value_confirm: boolean;
 }
 
 export interface OrderPreview {
   confirmationId: string;
+  restaurantId: string;
   restaurant?: string;
+  deliveryAddress: string;
+  items: CartItem[];
   subtotal?: number;
   etaMinutes?: number;
   highValueWarning?: boolean;
-  summary?: string;
+}
+
+export interface OrderPreviewResponse {
+  confirmation_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  delivery_address: string;
+  items: CartItem[];
+  subtotal: number;
+  eta_minutes: number;
+  requires_high_value_confirm: boolean;
+}
+
+export interface OrderRecord {
+  order_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  items: CartItem[];
+  total_amount: number;
+  delivery_address: string;
+  eta_minutes: number;
+  status: string;
+  placed_at: string | null;
+}
+
+export interface RestaurantRecommendation {
+  kind: "restaurant";
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  rating: number;
+  etaMinutes: number;
+  isOpen: boolean;
+  priceBand: number;
+}
+
+export interface DishRecommendation {
+  kind: "dish";
+  id: string;
+  name: string;
+  restaurantId: string;
+  restaurantName: string;
+  city: string;
+  price: number;
+  etaMinutes: number;
+  rating: number;
+  allowed: boolean;
+  guardrailReasons: string[];
+}
+
+export type Recommendation = RestaurantRecommendation | DishRecommendation;
+
+export interface AgentToolResult {
+  tool: string;
+  args?: Record<string, unknown>;
+  result: unknown;
 }
 
 export interface SseEvent {
@@ -47,4 +136,5 @@ export interface SseEvent {
   eta_minutes?: number;
   restaurant?: string;
   order_id?: string;
+  tool_results?: AgentToolResult[];
 }

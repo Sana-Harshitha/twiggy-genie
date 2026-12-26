@@ -1,13 +1,39 @@
-// Coordinates account state, chat interactions, and order confirmations.
+// Why this file exists: coordinate authentication, saved profile data, chat, cart, and order actions.
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { deleteAccount, fetchAccount, loginAccount, signupAccount, streamChat, streamMockChat } from "./api";
+import {
+  addCartItem,
+  cancelOrder,
+  deleteAccount,
+  fetchAccount,
+  fetchCart,
+  fetchOrders,
+  loginAccount,
+  placeRestaurantOrder,
+  previewRestaurantOrder,
+  removeCartItem,
+  signupAccount,
+  streamChat,
+  streamMockChat,
+  updateAccount,
+} from "./api";
 import { AuthScreen } from "./components/AuthScreen";
-import { ConfirmationCard } from "./components/ConfirmationCard";
+import { CartPanel } from "./components/CartPanel";
 import { MessageBubble } from "./components/MessageBubble";
 import { ProfileBar } from "./components/ProfileBar";
 import { StatusBanner } from "./components/StatusBanner";
-import type { ChatMessage, OrderPreview, SseEvent, UserProfile } from "./types";
+import type {
+  AgentToolResult,
+  CartSnapshot,
+  ChatMessage,
+  DishRecommendation,
+  OrderPreview,
+  OrderRecord,
+  Recommendation,
+  RestaurantRecommendation,
+  SseEvent,
+  UserProfile,
+} from "./types";
 
 const INITIAL_PROFILE: UserProfile = {
   diet: "veg",
@@ -48,6 +74,70 @@ function uid() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function extractRecommendations(toolResults: AgentToolResult[]): Recommendation[] {
+  const restaurants = new Map<string, RestaurantRecommendation>();
+  const dishes: DishRecommendation[] = [];
+
+  for (const toolResult of toolResults) {
+    const result = asRecord(toolResult.result);
+    if (!result) continue;
+
+    if (toolResult.tool === "search_restaurants" && Array.isArray(result.restaurants)) {
+      for (const value of result.restaurants) {
+        const row = asRecord(value);
+        if (!row || typeof row.id !== "string") continue;
+        restaurants.set(row.id, {
+          kind: "restaurant",
+          id: row.id,
+          name: String(row.name ?? row.id),
+          city: String(row.city ?? ""),
+          cuisine: String(row.cuisine ?? ""),
+          rating: Number(row.rating ?? 0),
+          etaMinutes: Number(row.eta_minutes ?? 0),
+          isOpen: Boolean(row.is_open),
+          priceBand: Number(row.price_band ?? 0),
+        });
+      }
+    }
+
+    if (toolResult.tool === "get_menu" && Array.isArray(result.dishes)) {
+      const restaurant = asRecord(result.restaurant);
+      if (!restaurant || typeof restaurant.id !== "string") continue;
+      const restaurantId = restaurant.id;
+      const restaurantName = String(restaurant.name ?? restaurantId);
+      const city = String(restaurant.city ?? "");
+      const etaMinutes = Number(restaurant.eta_minutes ?? 0);
+      for (const value of result.dishes) {
+        const row = asRecord(value);
+        if (!row || typeof row.id !== "string" || row.allowed_for_profile !== true) continue;
+        dishes.push({
+          kind: "dish",
+          id: row.id,
+          name: String(row.name ?? row.id),
+          restaurantId,
+          restaurantName,
+          city,
+          price: Number(row.price ?? 0),
+          etaMinutes,
+          rating: Number(row.rating ?? 0),
+          allowed: true,
+          guardrailReasons: Array.isArray(row.guardrail_reasons)
+            ? row.guardrail_reasons.map(String)
+            : [],
+        });
+      }
+    }
+  }
+
+  return [...restaurants.values(), ...dishes];
+}
+
 export default function App() {
   const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
   const [allergenInput, setAllergenInput] = useState("peanut");
@@ -55,16 +145,32 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [authChecking, setAuthChecking] = useState(() => Boolean(window.localStorage.getItem("twiggy_token")));
   const [authBusy, setAuthBusy] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [cartBusy, setCartBusy] = useState(false);
   const [mockMode, setMockMode] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<OrderPreview | null>(null);
-  const [lastOrderId, setLastOrderId] = useState<string | null>(null);
+  const [cart, setCart] = useState<CartSnapshot | null>(null);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orderPreviews, setOrderPreviews] = useState<Record<string, OrderPreview>>({});
 
   const abortRef = useRef<AbortController | null>(null);
+
+  async function refreshAccountData(currentToken: string) {
+    try {
+      const [nextCart, nextOrders] = await Promise.all([
+        fetchCart(currentToken),
+        fetchOrders(currentToken),
+      ]);
+      setCart(nextCart);
+      setOrders(nextOrders);
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn't load your cart and orders: ${err.message}` : "Couldn't load your cart and orders.");
+    }
+  }
 
   useEffect(() => {
     const savedToken = window.localStorage.getItem("twiggy_token");
@@ -85,6 +191,7 @@ export default function App() {
           delivery_address: account.delivery_address,
         });
         setAllergenInput(account.allergens.join(", "));
+        void refreshAccountData(savedToken);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -123,6 +230,28 @@ export default function App() {
     setAllergenInput(val);
   }
 
+  async function handleSaveProfile() {
+    if (!token) return;
+    setProfileBusy(true);
+    setError(null);
+    try {
+      const saved = await updateAccount(token, buildNormalizedProfile());
+      const nextProfile: UserProfile = {
+        diet: saved.diet,
+        allergens: saved.allergens,
+        city: saved.city,
+        budget: saved.budget,
+        delivery_address: saved.delivery_address,
+      };
+      setProfile(nextProfile);
+      setAllergenInput(saved.allergens.join(", "));
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn't save your preferences: ${err.message}` : "Couldn't save your preferences.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
   function applyAccountSession(session: {
     token: string;
     email: string;
@@ -157,6 +286,7 @@ export default function App() {
           ? await signupAccount({ email, password, ...buildNormalizedProfile() })
           : await loginAccount({ email, password });
       applyAccountSession(session);
+      await refreshAccountData(session.token);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not authenticate your account.");
     } finally {
@@ -172,8 +302,9 @@ export default function App() {
     setProfile(INITIAL_PROFILE);
     setAllergenInput("peanut");
     setMessages([]);
-    setPreview(null);
-    setLastOrderId(null);
+    setCart(null);
+    setOrders([]);
+    setOrderPreviews({});
     setError(null);
   }
 
@@ -191,10 +322,96 @@ export default function App() {
     }
   }
 
+  async function handleAddDish(dishId: string) {
+    if (!token) return;
+    setCartBusy(true);
+    setError(null);
+    try {
+      setCart(await addCartItem(token, dishId));
+      setOrderPreviews({});
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn't add that dish: ${err.message}` : "Couldn't add that dish.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  async function handleRemoveDish(dishId: string) {
+    if (!token) return;
+    setCartBusy(true);
+    setError(null);
+    try {
+      setCart(await removeCartItem(token, dishId));
+      setOrderPreviews({});
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn't remove that dish: ${err.message}` : "Couldn't remove that dish.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  async function handlePreviewOrder(restaurantId: string) {
+    if (!token) return;
+    setCartBusy(true);
+    setError(null);
+    try {
+      const response = await previewRestaurantOrder(token, restaurantId);
+      setOrderPreviews((previous) => ({
+        ...previous,
+        [restaurantId]: {
+          confirmationId: response.confirmation_id,
+          restaurantId: response.restaurant_id,
+          restaurant: response.restaurant_name,
+          deliveryAddress: response.delivery_address,
+          items: response.items,
+          subtotal: response.subtotal,
+          etaMinutes: response.eta_minutes,
+          highValueWarning: response.requires_high_value_confirm,
+        },
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn't preview this order: ${err.message}` : "Couldn't preview this order.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  async function handlePlaceOrder(orderPreview: OrderPreview, confirmHighValue: boolean) {
+    if (!token) return;
+    setCartBusy(true);
+    setError(null);
+    try {
+      await placeRestaurantOrder(token, orderPreview.confirmationId, confirmHighValue);
+      setOrderPreviews((previous) => {
+        const next = { ...previous };
+        delete next[orderPreview.restaurantId];
+        return next;
+      });
+      await refreshAccountData(token);
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn't place this order: ${err.message}` : "Couldn't place this order.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  async function handleCancelOrder(orderId: string) {
+    if (!token) return;
+    setCartBusy(true);
+    setError(null);
+    try {
+      await cancelOrder(token, orderId);
+      await refreshAccountData(token);
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn't cancel this order: ${err.message}` : "Couldn't cancel this order.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
   function resetChat() {
     abortRef.current?.abort();
     setMessages([]);
-    setPreview(null);
     setError(null);
   }
 
@@ -221,11 +438,16 @@ export default function App() {
 
     let replyText = "";
     const toolsUsed: string[] = [];
+    let recommendations: Recommendation[] = [];
 
     const handleEvent = (evt: SseEvent) => {
       if (evt.type === "error") {
         setError(evt.detail ?? "Backend returned an error event.");
         return;
+      }
+
+      if (evt.tool_results) {
+        recommendations = extractRecommendations(evt.tool_results);
       }
 
       const toolName = evt.tool ?? evt.tool_name;
@@ -239,24 +461,11 @@ export default function App() {
         replyText = evt.reply;
       }
 
-      if (evt.order_id) {
-        setLastOrderId(evt.order_id);
-      }
-
-      if (evt.requires_confirmation && evt.confirmation_id) {
-        const subtotal = typeof evt.subtotal === "number" ? evt.subtotal : undefined;
-        setPreview({
-          confirmationId: evt.confirmation_id,
-          restaurant: evt.restaurant,
-          subtotal,
-          etaMinutes: evt.eta_minutes,
-          highValueWarning: typeof subtotal === "number" ? subtotal > 2000 : false,
-        });
-      }
-
       setMessages((prev) =>
         prev.map((m) =>
-          m.id === assistantId ? { ...m, content: replyText, tools: [...toolsUsed] } : m,
+          m.id === assistantId
+            ? { ...m, content: replyText, tools: [...toolsUsed], recommendations }
+            : m,
         ),
       );
     };
@@ -266,7 +475,7 @@ export default function App() {
         await streamMockChat(buildNormalizedProfile(), [...messages, userMsg], handleEvent, controller.signal);
       } else {
         if (!token) throw new Error("Please sign in to start a delivery chat.");
-        await streamChat(token, historyForApi, buildNormalizedProfile(), handleEvent, controller.signal);
+        await streamChat(token, historyForApi, handleEvent, controller.signal);
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
@@ -293,7 +502,17 @@ export default function App() {
   }
 
   if (!token) {
-    return <AuthScreen busy={authBusy} error={error} onAuthenticate={handleAuthenticate} />;
+    return (
+      <AuthScreen
+        busy={authBusy}
+        error={error}
+        profile={profile}
+        allergenInput={allergenInput}
+        onProfileChange={handleProfileChange}
+        onAllergenInputChange={handleAllergenInputChange}
+        onAuthenticate={handleAuthenticate}
+      />
+    );
   }
 
   return (
@@ -313,8 +532,10 @@ export default function App() {
         hasToken={Boolean(token)}
         accountEmail={accountEmail}
         accountBusy={authBusy}
+        profileBusy={profileBusy}
         mockMode={mockMode}
         onProfileChange={handleProfileChange}
+        onSaveProfile={() => void handleSaveProfile()}
         onAllergenInputChange={handleAllergenInputChange}
         onToggleMock={setMockMode}
         onResetChat={resetChat}
@@ -385,6 +606,7 @@ export default function App() {
                 key={m.id}
                 message={m}
                 isStreaming={loading && idx === messages.length - 1 && m.role === "assistant"}
+                onAddDish={(dishId) => void handleAddDish(dishId)}
               />
             ))
           )}
@@ -408,17 +630,15 @@ export default function App() {
         </form>
       </main>
 
-      <ConfirmationCard
-        preview={preview}
-        lastOrderId={lastOrderId}
-        disabled={loading}
-        onConfirm={() => {
-          if (!preview) return;
-          const id = preview.confirmationId;
-          setPreview(null);
-          void sendPrompt(`Yes, confirm and place order ${id}.`);
-        }}
-        onDismiss={() => setPreview(null)}
+      <CartPanel
+        cart={cart}
+        orders={orders}
+        previews={orderPreviews}
+        busy={cartBusy}
+        onRemoveItem={(dishId) => void handleRemoveDish(dishId)}
+        onPreview={(restaurantId) => void handlePreviewOrder(restaurantId)}
+        onPlaceOrder={(orderPreview, confirmed) => void handlePlaceOrder(orderPreview, confirmed)}
+        onCancelOrder={(orderId) => void handleCancelOrder(orderId)}
       />
       </div>
     </div>

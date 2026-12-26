@@ -1,4 +1,4 @@
-"""Implements restaurant search, cart management, order confirmation, and tracking."""
+"""Why this file exists: implement deterministic restaurant, cart, checkout, and order business rules."""
 
 import math
 import uuid
@@ -163,6 +163,11 @@ def get_menu(
             "is_open": restaurant.is_open,
             "open_hours": restaurant.open_hours,
             "rating": restaurant.rating,
+            "eta_minutes": compute_eta_minutes(
+                restaurant,
+                user,
+                max_prep_minutes=max((int(dish.prep_minutes) for dish in dishes), default=20),
+            ),
             "description": sanitize_description(restaurant.description),
         },
         "dishes": items,
@@ -186,14 +191,6 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1) -> dic
     allowed, reasons = check_dish_allowed(dish, diet=user.diet, allergens=user.allergens)
     if not allowed:
         raise PermissionError("; ".join(reasons))
-
-    existing_other = (
-        db.query(CartItem)
-        .filter(CartItem.user_id == user.id, CartItem.restaurant_id != restaurant.id)
-        .first()
-    )
-    if existing_other:
-        db.query(CartItem).filter(CartItem.user_id == user.id).delete(synchronize_session=False)
 
     cart_item = (
         db.query(CartItem)
@@ -220,56 +217,120 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1) -> dic
 def view_cart(db: Session, user: User) -> dict[str, Any]:
     rows = (
         db.query(CartItem)
-        .options(joinedload(CartItem.dish))
+        .options(joinedload(CartItem.dish), joinedload(CartItem.restaurant))
         .filter(CartItem.user_id == user.id)
         .order_by(CartItem.id.asc())
         .all()
     )
     items: list[dict[str, Any]] = []
     subtotal = 0.0
-    restaurant_id = None
+    grouped_items: dict[str, dict[str, Any]] = {}
 
     for row in rows:
         dish = row.dish
-        if not dish:
+        restaurant = row.restaurant
+        if not dish or not restaurant:
             continue
-        restaurant_id = row.restaurant_id
         line_total = float(dish.price) * int(row.quantity)
         subtotal += line_total
-        items.append(
+        item = {
+            "dish_id": dish.id,
+            "name": dish.name,
+            "restaurant_id": dish.restaurant_id,
+            "quantity": row.quantity,
+            "unit_price": dish.price,
+            "line_total": line_total,
+            "prep_minutes": dish.prep_minutes,
+        }
+        items.append(item)
+        group = grouped_items.setdefault(
+            restaurant.id,
             {
-                "dish_id": dish.id,
-                "name": dish.name,
-                "restaurant_id": dish.restaurant_id,
-                "quantity": row.quantity,
-                "unit_price": dish.price,
-                "line_total": line_total,
-                "prep_minutes": dish.prep_minutes,
+                "restaurant_id": restaurant.id,
+                "restaurant_name": restaurant.name,
+                "city": restaurant.city,
+                "items": [],
+                "subtotal": 0.0,
+                "max_prep_minutes": 20,
+            },
+        )
+        group["items"].append(item)
+        group["subtotal"] += line_total
+        group["max_prep_minutes"] = max(group["max_prep_minutes"], int(dish.prep_minutes))
+
+    groups: list[dict[str, Any]] = []
+    for restaurant_id, group in grouped_items.items():
+        restaurant = db.get(Restaurant, restaurant_id)
+        if not restaurant:
+            continue
+        group_subtotal = round(float(group["subtotal"]), 2)
+        groups.append(
+            {
+                "restaurant_id": restaurant_id,
+                "restaurant_name": group["restaurant_name"],
+                "city": group["city"],
+                "items": group["items"],
+                "subtotal": group_subtotal,
+                "eta_minutes": compute_eta_minutes(
+                    restaurant,
+                    user,
+                    max_prep_minutes=int(group["max_prep_minutes"]),
+                ),
+                "requires_high_value_confirm": requires_high_value_reconfirmation(group_subtotal),
             }
         )
 
     return {
         "user_id": user.id,
-        "restaurant_id": restaurant_id,
+        "restaurant_id": groups[0]["restaurant_id"] if len(groups) == 1 else None,
         "items": items,
+        "groups": groups,
         "subtotal": round(subtotal, 2),
         "requires_high_value_confirm": requires_high_value_reconfirmation(subtotal),
     }
 
 
-def preview_order(db: Session, user: User) -> dict[str, Any]:
-    cart = view_cart(db, user)
-    if not cart["items"] or not cart["restaurant_id"]:
-        raise ValueError("Cart is empty.")
+def remove_from_cart(db: Session, user: User, dish_id: str) -> dict[str, Any]:
+    cart_item = (
+        db.query(CartItem)
+        .filter(CartItem.user_id == user.id, CartItem.dish_id == dish_id)
+        .first()
+    )
+    if not cart_item:
+        raise ValueError(f"Dish {dish_id} is not in the cart.")
+    db.delete(cart_item)
+    db.commit()
+    return view_cart(db, user)
 
-    restaurant = db.get(Restaurant, cart["restaurant_id"])
+
+def preview_order(
+    db: Session,
+    user: User,
+    restaurant_id: str | None = None,
+) -> dict[str, Any]:
+    cart = view_cart(db, user)
+    if not cart["items"]:
+        raise ValueError("Cart is empty.")
+    if restaurant_id is None:
+        if len(cart["groups"]) != 1:
+            raise ValueError("Choose a restaurant group to preview its order.")
+        group = cart["groups"][0]
+    else:
+        group = next(
+            (entry for entry in cart["groups"] if entry["restaurant_id"] == restaurant_id),
+            None,
+        )
+        if group is None:
+            raise ValueError(f"Restaurant {restaurant_id} has no items in the cart.")
+
+    restaurant = db.get(Restaurant, group["restaurant_id"])
     if not restaurant:
         raise ValueError("Restaurant not found.")
     is_open, open_reason = check_restaurant_open(restaurant)
     if not is_open:
         raise PermissionError(open_reason)
 
-    for entry in cart["items"]:
+    for entry in group["items"]:
         dish = db.get(Dish, entry["dish_id"])
         if not dish:
             raise ValueError(f"Dish {entry['dish_id']} not found.")
@@ -277,7 +338,7 @@ def preview_order(db: Session, user: User) -> dict[str, Any]:
         if not allowed:
             raise PermissionError("; ".join(reasons))
 
-    subtotal = float(cart["subtotal"])
+    subtotal = float(group["subtotal"])
     high_value = requires_high_value_reconfirmation(subtotal)
     now = _utc_now()
     confirmation_id = f"conf_{uuid.uuid4().hex[:16]}"
@@ -285,7 +346,7 @@ def preview_order(db: Session, user: User) -> dict[str, Any]:
         confirmation_id=confirmation_id,
         user_id=user.id,
         restaurant_id=restaurant.id,
-        items_snapshot=cart["items"],
+        items_snapshot=group["items"],
         subtotal=subtotal,
         requires_high_value_confirm=high_value,
         high_value_confirmed=False,
@@ -295,14 +356,14 @@ def preview_order(db: Session, user: User) -> dict[str, Any]:
     db.add(confirmation)
     db.commit()
 
-    max_prep = max(int(item["prep_minutes"]) for item in cart["items"])
+    max_prep = max(int(item["prep_minutes"]) for item in group["items"])
     eta = compute_eta_minutes(restaurant, user, max_prep_minutes=max_prep)
     locked_address = user.delivery_address or f"{user.city} Default Address"
     return {
         "confirmation_id": confirmation_id,
         "restaurant_id": restaurant.id,
         "restaurant_name": restaurant.name,
-        "items": cart["items"],
+        "items": group["items"],
         "subtotal": subtotal,
         "delivery_address": locked_address,
         "eta_minutes": eta,
@@ -374,7 +435,10 @@ def place_order(
     confirmation.used_at = now
     confirmation.high_value_confirmed = bool(confirm_high_value)
     db.add(order)
-    db.query(CartItem).filter(CartItem.user_id == user.id).delete(synchronize_session=False)
+    db.query(CartItem).filter(
+        CartItem.user_id == user.id,
+        CartItem.restaurant_id == confirmation.restaurant_id,
+    ).delete(synchronize_session=False)
     db.commit()
     return {
         "order_id": order.id,

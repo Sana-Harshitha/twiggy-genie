@@ -1,41 +1,69 @@
 # Twiggy Genie
 
-Twiggy Genie is a food-delivery assistant with a React web app, a FastAPI backend, and an MCP server mounted at `/mcp`. Create an account to chat, preview orders, and manage delivery preferences. Backend data is stored locally in SQLite at `backend/twiggy.db` by default.
+Twiggy Genie is a food-ordering demo with a React + TypeScript frontend, a FastAPI backend, SQLite persistence, a Gemini/LangGraph conversational agent, and an MCP server mounted at `/mcp`. Users can create an account, save delivery and dietary preferences, find restaurants and menu items, manage a multi-restaurant cart, place separately confirmed orders, view order history, and cancel eligible orders.
+
+## Architecture
+
+- `frontend/src/` contains the sign-in/sign-up flow, profile editor, chat, tool-backed recommendation cards, restaurant-grouped cart, and order history.
+- `backend/app/auth.py` manages account creation, login, signed bearer tokens, and saved preferences. Passwords are stored as salted scrypt hashes.
+- `backend/app/main.py` configures FastAPI, CORS, health checks, chat, and the MCP mount.
+- `backend/app/agent.py` passes chat messages and the saved account profile to Gemini, then dispatches model tool calls.
+- `backend/app/commerce.py` is the deterministic business layer for menus, diet/allergen checks, cart groups, order previews, checkout, ETA estimates, cancellation, and simulated status.
+- `backend/app/commerce_api.py` exposes authenticated cart and order endpoints used by the frontend.
+- `backend/app/models.py` defines users, restaurants, dishes, cart items, order confirmations, and orders. Order history is stored in the existing `orders` table and belongs to the account; a second history table is not needed.
+- `backend/app/mcp_server.py` exposes the same commerce operations to MCP clients, so the HTTP API and agent share the business rules.
+- `data/` holds the restaurant, dish, and evaluation-intent source files; `backend/scripts/seed.py` loads restaurant and dish JSON into the configured database.
+
+The chat's structured cards are built from the agent's restaurant-search and menu tool results. The server filters card actions against the saved diet and allergen profile, and cart/checkout functions independently enforce those same rules. Selecting a dish asks for confirmation before adding it. A cart can contain multiple restaurants, but checkout and delivery estimates are separated by restaurant.
 
 ## Run locally
 
-Configure `backend/.env` using `backend/.env.example` and set a private, random `JWT_SECRET`. Keep this file and its credentials out of Git.
+1. Copy `backend/.env.example` to `backend/.env`, add a valid Gemini API key, and set a long random `JWT_SECRET`. Never commit `.env` or share its contents.
+2. From `backend/`, install dependencies, seed the database, and start the API:
 
-Start the backend from `backend/`:
+   ```powershell
+   pip install -r requirements.txt
+   python scripts/seed.py
+   uvicorn app.main:app --reload
+   ```
 
-```powershell
-pip install -r requirements.txt
-python scripts/seed.py
-uvicorn app.main:app --reload
-```
+3. In another terminal, start the frontend:
 
-In another terminal, start the frontend from `frontend/`:
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
-```powershell
-npm install
-npm run dev
-```
+Open the Vite URL (usually `http://localhost:5173`). Signup asks for a supported city, delivery address, diet, allergies, and budget. After signing in, use **Save preferences** to persist profile edits. The account panel also supports sign-out and permanent account deletion.
 
-Open the Vite URL (usually `http://localhost:5173`). New users can sign up with an email and password; existing users can sign in. The profile panel provides sign-out and permanent account deletion.
+The city selector matches the dataset: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune. The street/building address is entered separately. Restaurant discovery uses the selected city and the dataset's restaurant coordinates; the demo does not geocode street addresses or use device GPS, so “nearby” results are city-level rather than precise live-distance results.
 
-The seed script loads restaurants and dishes from `data/` into SQLite. New accounts, preferences, carts, and orders persist in `backend/twiggy.db`. Passwords are stored as salted hashes, not plaintext. Set `DATABASE_URL` to use a different SQLite file if needed.
+## Cart, checkout, and order history
 
-## Deploy on Render
+- Cart items are grouped by restaurant. Each group has its own subtotal, estimated delivery time, checkout preview, and order confirmation.
+- Order previews expire after five minutes and are single-use. A subtotal above INR 2,000 requires a separate explicit confirmation.
+- The order history screen reads each account's records from the existing `orders` table. Cancellation is available before an order reaches `OUT_FOR_DELIVERY`; delivered, out-for-delivery, and already-cancelled orders cannot be cancelled.
+- Delivery status is simulated: it advances through order stages based on elapsed time. It is not connected to a restaurant or courier.
+- Restaurant open/closed state and menu data come from the static seed dataset; the demo does not query live restaurant systems.
 
-This repository includes a Render Blueprint in `render.yaml`. In Render, choose **New + → Blueprint**, connect this repository, and apply the Blueprint. It creates a free web service for the API and a free static site for the frontend. The API uses SQLite at `/tmp/twiggy.db`, so no PostgreSQL database is created or required.
+## API overview
 
-Enter your `GEMINI_API_KEY` when prompted during Blueprint setup. Render generates `JWT_SECRET` automatically. The API seeds the restaurant and dish data on startup, and the Blueprint wires the frontend API URL and backend CORS origin automatically.
+- `POST /api/signup`, `POST /api/login`: create/sign in to an account and receive a bearer token.
+- `GET /api/account`, `PUT /api/account`, `DELETE /api/account`: read, update, and delete the authenticated account.
+- `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`: view and edit the authenticated cart.
+- `POST /api/orders/preview`, `POST /api/orders`: preview and place one restaurant's order.
+- `GET /api/orders`, `POST /api/orders/{order_id}/cancel`: view history and cancel an eligible order.
+- `POST /api/chat`: send authenticated messages to the agent.
+- `GET /health`: service health check.
+- `/mcp`: authenticated MCP tools for the commerce functions.
 
-Render's free API service may spin down when idle, so the first request after inactivity can be slow. Its filesystem is temporary: SQLite account, cart, and order data may be lost when Render restarts or redeploys the service. The restaurant and dish data are reseeded at startup. This setup is free, but it is suitable only if losing user data is acceptable.
+## Deployment and persistence
 
-## Account API
+`render.yaml` defines a Render API service and static frontend. Enter `GEMINI_API_KEY` in Render's environment settings; Render generates `JWT_SECRET`. Do not push credentials to Git. `DATABASE_URL` selects the backend database; local development defaults to `backend/twiggy.db`.
 
-- `POST /api/signup` creates an account and returns a bearer token.
-- `POST /api/login` signs in and returns a bearer token.
-- `GET /api/account` returns the authenticated account profile.
-- `DELETE /api/account` deletes the authenticated account and its related order data.
+The included free Render setup stores SQLite in `/tmp/twiggy.db`, which is temporary. Account, cart, confirmation, and order-history records may disappear when the service restarts or redeploys. The seed data is reloaded on startup. Use persistent managed storage before treating this demo as a production ordering service.
+
+## Evaluation
+
+`backend/scripts/run_evals.py` runs the intent scenarios in `data/intents.json` and writes reports to `backend/eval_reports/`. It calls Gemini and therefore requires a valid API key and available model quota.

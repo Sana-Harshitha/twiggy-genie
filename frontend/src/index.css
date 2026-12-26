@@ -1,4 +1,4 @@
-/* Defines the shared visual theme and responsive application styles. */
+/* Why this file exists: define shared colors, responsive layouts, and controls for the app. */
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
 
 :root {
@@ -75,7 +75,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .auth-page {
   min-height: 100vh;
   padding: 0 max(5vw, 24px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background:
     radial-gradient(ellipse at 9% 82%, rgba(251, 220, 191, 0.36), transparent 34%),
     linear-gradient(130deg, #fffaf6 0%, #fff8f1 57%, #fff3e8 100%);
@@ -424,4 +425,67 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .topbar-location { display: none; }
   .delivery-hero-copy { padding: 22px 18px; }
   .delivery-hero h2 { font-size: 21px; }
+}
+
+.auth-welcome { display: flex; flex-direction: column; gap: 12px; }
+.auth-welcome .auth-card-heading { margin-bottom: 8px; }
+.auth-back { align-self: flex-start; margin: 16px 0 2px; }
+.app-shell { grid-template-columns: 265px minmax(0, 1fr) minmax(300px, 330px); }
+.recommendation-grid { width: min(100%, 700px); display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px; }
+.recommendation-card {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #eee4da;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 5px 16px rgba(89, 55, 33, .045);
+}
+.recommendation-kicker { color: var(--accent-dark); font-size: 8px; font-weight: 700; letter-spacing: 1.1px; }
+.recommendation-card h3 { margin: 5px 0; font: 700 13px "Manrope", sans-serif; }
+.recommendation-card p { margin: 0 0 10px; color: var(--ink-muted); font-size: 10px; }
+.recommendation-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; color: #665c53; font-size: 10px; }
+.recommendation-meta > span, .eta-label { display: inline-flex; align-items: center; gap: 5px; }
+.clock-icon { width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.open-status, .closed-status { display: inline-block; margin-top: 9px; font-size: 9px; font-weight: 700; }
+.open-status { color: var(--green); }
+.closed-status { color: var(--err-ink); }
+.recommendation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 11px; }
+.recommendation-actions > span { width: 100%; color: #665c53; font-size: 10px; }
+.recommendation-actions .btn { min-height: 32px; }
+.cart-panel .panel-body { padding: 12px; }
+.cart-groups { display: flex; flex-direction: column; gap: 12px; }
+.cart-restaurant { padding: 12px; border: 1px solid #eee4da; border-radius: 12px; background: #fffdfa; }
+.cart-restaurant-heading, .order-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.cart-restaurant-heading h3 { margin: 0; font: 700 12px "Manrope", sans-serif; }
+.cart-restaurant-heading span { color: var(--ink-muted); font-size: 9px; }
+.cart-restaurant-heading .eta-label { flex-shrink: 0; color: #665c53; }
+.cart-items { margin: 10px 0; padding: 0; list-style: none; }
+.cart-items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid #f1e9e2; font-size: 10px; }
+.cart-items li > span:first-child { overflow-wrap: anywhere; }
+.cart-items li .text-button { grid-column: 1 / -1; justify-self: start; }
+.cart-subtotal { display: flex; justify-content: space-between; margin: 10px 0; font-size: 11px; }
+.cart-restaurant > .btn, .checkout-preview > .btn { width: 100%; margin-top: 9px; }
+.high-value-note { margin: 8px 0; color: #8a431e; font-size: 10px; line-height: 1.45; }
+.checkout-preview { padding-top: 8px; border-top: 1px solid #f1e9e2; }
+.checkout-preview p { margin: 6px 0; font-size: 10px; overflow-wrap: anywhere; }
+.high-value-confirm { display: flex; align-items: flex-start; gap: 7px; margin-top: 9px; color: #7c2d12; font-size: 10px; line-height: 1.4; }
+.high-value-confirm input { margin: 1px 0 0; accent-color: var(--accent); }
+.order-history { display: flex; flex-direction: column; gap: 9px; margin-top: 20px; padding-top: 16px; border-top: 1px solid #f0e8e1; }
+.order-history h2 { margin: 0; font: 800 14px "Manrope", sans-serif; }
+.order-history-card { display: flex; flex-direction: column; gap: 7px; padding: 11px; border: 1px solid #eee4da; border-radius: 11px; background: white; }
+.order-history-heading strong { font-size: 11px; }
+.order-history-card p { margin: 0; color: #665c53; font-size: 10px; line-height: 1.45; }
+.order-history-card small { color: var(--ink-muted); font-size: 9px; overflow-wrap: anywhere; }
+.order-status { padding: 4px 6px; border-radius: 999px; color: #28714c; background: #e8f5ec; font-size: 8px; font-weight: 700; white-space: nowrap; }
+.order-status.cancelled { color: #8b3c2c; background: #fff1ef; }
+.empty-panel-message { margin: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.55; }
+
+@media (max-width: 1120px) {
+  .app-shell { grid-template-columns: 245px minmax(0, 1fr); }
+  .app-shell { grid-template-columns: 245px minmax(0, 1fr); }
+  .app-shell > .cart-panel { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .recommendation-grid { grid-template-columns: 1fr; }
+  .app-shell > .cart-panel { min-height: 240px; }
 }

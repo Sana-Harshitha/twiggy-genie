@@ -1,4 +1,4 @@
-"""Exposes authenticated restaurant, menu, and order tools through MCP."""
+"""Why this file exists: expose the authenticated commerce operations to MCP clients."""
 
 from typing import Any
 
@@ -109,11 +109,11 @@ def view_cart(ctx: Context) -> dict[str, Any]:
 
 
 @mcp.tool()
-def preview_order(ctx: Context) -> dict[str, Any]:
+def preview_order(ctx: Context, restaurant_id: str | None = None) -> dict[str, Any]:
     """Create a 5-minute single-use confirmation_id and check > INR 2,000 re-confirmation."""
     db, user = _get_authenticated_user(ctx)
     try:
-        return commerce.preview_order(db=db, user=user)
+        return commerce.preview_order(db=db, user=user, restaurant_id=restaurant_id)
     finally:
         db.close()
 

@@ -1,5 +1,6 @@
-// Displays profile settings, account actions, and chat controls.
+// Why this file exists: let a signed-in user manage saved food, location, and account settings.
 import type { DietType, UserProfile } from "../types";
+import { SUPPORTED_CITIES } from "../locations";
 
 interface Props {
   profile: UserProfile;
@@ -7,8 +8,10 @@ interface Props {
   hasToken: boolean;
   accountEmail: string;
   accountBusy: boolean;
+  profileBusy: boolean;
   mockMode: boolean;
   onProfileChange: (next: UserProfile) => void;
+  onSaveProfile: () => void;
   onAllergenInputChange: (val: string) => void;
   onToggleMock: (enabled: boolean) => void;
   onResetChat: () => void;
@@ -22,8 +25,10 @@ export function ProfileBar({
   hasToken,
   accountEmail,
   accountBusy,
+  profileBusy,
   mockMode,
   onProfileChange,
+  onSaveProfile,
   onAllergenInputChange,
   onToggleMock,
   onResetChat,
@@ -68,11 +73,13 @@ export function ProfileBar({
 
         <div className="field">
           <label htmlFor="city">City</label>
-          <input
+          <select
             id="city"
             value={profile.city}
             onChange={(e) => onProfileChange({ ...profile, city: e.target.value })}
-          />
+          >
+            {SUPPORTED_CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
+          </select>
         </div>
 
         <div className="field">
@@ -127,6 +134,9 @@ export function ProfileBar({
         </label>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="btn primary" onClick={onSaveProfile} disabled={profileBusy || accountBusy}>
+            {profileBusy ? "Saving..." : "Save preferences"}
+          </button>
           <button type="button" className="btn" onClick={onResetChat}>
             Clear Chat
           </button>

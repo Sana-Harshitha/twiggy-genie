@@ -1,5 +1,14 @@
-// Provides typed API calls for account management and streamed chat.
-import type { AccountInfo, AccountSession, ChatMessage, SseEvent, UserProfile } from "./types";
+// Why this file exists: centralize authenticated HTTP calls and chat event parsing.
+import type {
+  AccountInfo,
+  AccountSession,
+  CartSnapshot,
+  OrderPreviewResponse,
+  ChatMessage,
+  OrderRecord,
+  SseEvent,
+  UserProfile,
+} from "./types";
 
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 const BASE_URL = /^https?:\/\//i.test(configuredBaseUrl)
@@ -27,7 +36,12 @@ async function readError(res: Response): Promise<string> {
   return text;
 }
 
-async function accountRequest<T>(path: string, method: "POST" | "GET" | "DELETE", body?: unknown, token?: string): Promise<T> {
+async function accountRequest<T>(
+  path: string,
+  method: "POST" | "GET" | "PUT" | "DELETE",
+  body?: unknown,
+  token?: string,
+): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: {
@@ -57,8 +71,49 @@ export function fetchAccount(token: string): Promise<AccountInfo> {
   return accountRequest("/api/account", "GET", undefined, token);
 }
 
+export function updateAccount(token: string, profile: UserProfile): Promise<AccountInfo> {
+  return accountRequest("/api/account", "PUT", profile, token);
+}
+
 export function deleteAccount(token: string): Promise<void> {
   return accountRequest("/api/account", "DELETE", undefined, token);
+}
+
+export function fetchCart(token: string): Promise<CartSnapshot> {
+  return accountRequest("/api/cart", "GET", undefined, token);
+}
+
+export function addCartItem(token: string, dishId: string): Promise<CartSnapshot> {
+  return accountRequest("/api/cart/items", "POST", { dish_id: dishId, quantity: 1 }, token);
+}
+
+export function removeCartItem(token: string, dishId: string): Promise<CartSnapshot> {
+  return accountRequest(`/api/cart/items/${encodeURIComponent(dishId)}`, "DELETE", undefined, token);
+}
+
+export function fetchOrders(token: string): Promise<OrderRecord[]> {
+  return accountRequest("/api/orders", "GET", undefined, token);
+}
+
+export function previewRestaurantOrder(token: string, restaurantId: string): Promise<OrderPreviewResponse> {
+  return accountRequest("/api/orders/preview", "POST", { restaurant_id: restaurantId }, token);
+}
+
+export function placeRestaurantOrder(
+  token: string,
+  confirmationId: string,
+  confirmHighValue: boolean,
+): Promise<{ order_id: string }> {
+  return accountRequest(
+    "/api/orders",
+    "POST",
+    { confirmation_id: confirmationId, confirm_high_value: confirmHighValue },
+    token,
+  );
+}
+
+export function cancelOrder(token: string, orderId: string): Promise<{ status: string }> {
+  return accountRequest(`/api/orders/${encodeURIComponent(orderId)}/cancel`, "POST", {}, token);
 }
 
 export async function fetchEvalToken(profile: UserProfile): Promise<string> {
@@ -81,7 +136,6 @@ export async function fetchEvalToken(profile: UserProfile): Promise<string> {
 export async function streamChat(
   token: string,
   messages: Array<{ role: "user" | "assistant"; content: string }>,
-  profile: UserProfile,
   onEvent: (event: SseEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -91,7 +145,7 @@ export async function streamChat(
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ messages, profile_override: profile }),
+    body: JSON.stringify({ messages }),
     signal,
   });
 

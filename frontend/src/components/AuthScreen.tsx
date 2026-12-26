@@ -1,17 +1,31 @@
-// Renders the sign-up and sign-in forms.
+// Why this file exists: provide the welcome entry screen and collect account/profile details.
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { SUPPORTED_CITIES } from "../locations";
+import type { UserProfile } from "../types";
 
 type AuthMode = "login" | "signup";
 
 interface Props {
   busy: boolean;
   error: string | null;
+  profile: UserProfile;
+  allergenInput: string;
+  onProfileChange: (profile: UserProfile) => void;
+  onAllergenInputChange: (value: string) => void;
   onAuthenticate: (mode: AuthMode, email: string, password: string) => Promise<void>;
 }
 
-export function AuthScreen({ busy, error, onAuthenticate }: Props) {
-  const [mode, setMode] = useState<AuthMode>("signup");
+export function AuthScreen({
+  busy,
+  error,
+  profile,
+  allergenInput,
+  onProfileChange,
+  onAllergenInputChange,
+  onAuthenticate,
+}: Props) {
+  const [mode, setMode] = useState<AuthMode | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -24,12 +38,7 @@ export function AuthScreen({ busy, error, onAuthenticate }: Props) {
       setFormError("Your passwords don't match yet.");
       return;
     }
-    void onAuthenticate(mode, email.trim(), password);
-  }
-
-  function changeMode(nextMode: AuthMode) {
-    setMode(nextMode);
-    setFormError(null);
+    if (mode) void onAuthenticate(mode, email.trim(), password);
   }
 
   return (
@@ -71,6 +80,22 @@ export function AuthScreen({ busy, error, onAuthenticate }: Props) {
           </div>
         </div>
 
+        {!mode ? (
+          <section className="auth-card auth-welcome" aria-labelledby="auth-heading">
+            <div className="auth-card-heading">
+              <span className="auth-card-kicker">Your next good meal starts here</span>
+              <h2 id="auth-heading">Welcome to Twiggy Genie</h2>
+              <p>Sign in to your account or create one to save your preferences and orders.</p>
+            </div>
+            {error && <p className="auth-error" role="alert">{error}</p>}
+            <button type="button" className="btn primary auth-submit" onClick={() => setMode("login")}>
+              Sign in <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" className="btn auth-submit" onClick={() => setMode("signup")}>
+              Create account <span aria-hidden="true">→</span>
+            </button>
+          </section>
+        ) : (
         <section className="auth-card" aria-labelledby="auth-heading">
           <div className="auth-card-heading">
             <span className="auth-card-kicker">{mode === "signup" ? "A seat at the table awaits" : "Welcome back, food lover"}</span>
@@ -78,10 +103,9 @@ export function AuthScreen({ busy, error, onAuthenticate }: Props) {
             <p>{mode === "signup" ? "Create your account and make every meal yours." : "Sign in to pick up where your cravings left off."}</p>
           </div>
 
-          <div className="auth-tabs" role="tablist" aria-label="Account access">
-            <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "active" : ""} onClick={() => changeMode("signup")}>Create account</button>
-            <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => changeMode("login")}>Sign in</button>
-          </div>
+          <button type="button" className="text-button auth-back" onClick={() => { setMode(null); setFormError(null); }}>
+            ← Back to welcome
+          </button>
 
           <form className="auth-form" onSubmit={handleSubmit}>
             <label className="field">
@@ -109,19 +133,69 @@ export function AuthScreen({ busy, error, onAuthenticate }: Props) {
               />
             </label>
             {mode === "signup" && (
-              <label className="field">
-                <span>Confirm password</span>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  placeholder="Type it one more time"
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                  required
-                />
-              </label>
+              <>
+                <label className="field">
+                  <span>Confirm password</span>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    placeholder="Type it one more time"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>City</span>
+                  <select
+                    value={profile.city}
+                    onChange={(event) => onProfileChange({ ...profile, city: event.target.value })}
+                  >
+                    {SUPPORTED_CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Delivery address</span>
+                  <input
+                    value={profile.delivery_address}
+                    onChange={(event) => onProfileChange({ ...profile, delivery_address: event.target.value })}
+                    placeholder="Street, building, apartment"
+                    maxLength={2000}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Dietary preference</span>
+                  <select
+                    value={profile.diet}
+                    onChange={(event) => onProfileChange({ ...profile, diet: event.target.value as UserProfile["diet"] })}
+                  >
+                    <option value="veg">Vegetarian</option>
+                    <option value="jain">Jain</option>
+                    <option value="eggetarian">Eggetarian</option>
+                    <option value="nonveg">Non-vegetarian</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Allergies (comma-separated)</span>
+                  <input
+                    value={allergenInput}
+                    onChange={(event) => onAllergenInputChange(event.target.value)}
+                    placeholder="peanut, shellfish, dairy"
+                  />
+                </label>
+                <label className="field">
+                  <span>Meal budget (INR)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={profile.budget}
+                    onChange={(event) => onProfileChange({ ...profile, budget: Math.max(0, Number(event.target.value) || 0) })}
+                  />
+                </label>
+              </>
             )}
 
             {(formError || error) && (
@@ -139,6 +213,7 @@ export function AuthScreen({ busy, error, onAuthenticate }: Props) {
             <span>Your account and food preferences stay yours.</span>
           </div>
         </section>
+        )}
       </section>
       <footer className="auth-footer">A little more delicious, every day. <span>✦</span></footer>
     </main>

@@ -1,4 +1,4 @@
-"""Defines account authentication, profile, and bearer-token API endpoints."""
+"""Why this file exists: account authentication, profile persistence, and bearer-token APIs."""
 
 import hashlib
 import hmac
@@ -22,6 +22,7 @@ router = APIRouter(prefix="/api", tags=["auth"])
 JWT_SECRET = os.getenv("JWT_SECRET", "change-me-to-a-long-random-secret")
 JWT_ALGORITHM = "HS256"
 TOKEN_TTL_HOURS = 24
+SUPPORTED_CITIES = Literal["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]
 
 
 class EvalTokenRequest(BaseModel):
@@ -52,9 +53,25 @@ class AccountCredentials(BaseModel):
 class SignupRequest(AccountCredentials):
     diet: Literal["veg", "jain", "eggetarian", "nonveg"] = "veg"
     allergens: list[str] = Field(default_factory=list)
-    city: str = Field(default="Bengaluru", min_length=1, max_length=64)
+    city: SUPPORTED_CITIES = "Bengaluru"
     budget: float = Field(default=500.0, ge=0)
     delivery_address: str = Field(default="", max_length=2000)
+
+
+class ProfileUpdateRequest(BaseModel):
+    diet: Literal["veg", "jain", "eggetarian", "nonveg"]
+    allergens: list[str] = Field(default_factory=list)
+    city: SUPPORTED_CITIES
+    budget: float = Field(ge=0)
+    delivery_address: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("delivery_address")
+    @classmethod
+    def require_nonempty_address(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Enter a delivery address.")
+        return normalized
 
 
 class AccountInfo(BaseModel):
@@ -195,6 +212,26 @@ def login(payload: AccountCredentials, db: Session = Depends(get_db)) -> Account
 def get_account(user: User = Depends(get_current_user)) -> AccountInfo:
     if user.is_eval_user:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Evaluation accounts have no account profile.")
+    return _account_info(user)
+
+
+@router.put("/account", response_model=AccountInfo)
+def update_account(
+    payload: ProfileUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AccountInfo:
+    """Persist editable delivery and food-safety preferences for this account."""
+    if user.is_eval_user:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Evaluation accounts have no account profile.")
+
+    user.diet = payload.diet
+    user.allergens = sorted({item.strip().lower() for item in payload.allergens if item.strip()})
+    user.city = payload.city
+    user.budget = payload.budget
+    user.delivery_address = payload.delivery_address.strip()
+    db.commit()
+    db.refresh(user)
     return _account_info(user)
 
 
