@@ -171,6 +171,7 @@ export default function App() {
   const [cart, setCart] = useState<CartSnapshot | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [orderPreviews, setOrderPreviews] = useState<Record<string, OrderPreview>>({});
+  const [rightPanel, setRightPanel] = useState<"cart" | "orders">("cart");
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -538,6 +539,24 @@ export default function App() {
           <span>Twiggy <b>Genie</b></span>
         </a>
         <div className="topbar-location"><span>⌖</span><div><small>Delivering to</small><strong>{profile.city}</strong></div></div>
+        <nav className="topbar-actions" aria-label="Your cart and orders">
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={rightPanel === "cart"}
+            onClick={() => setRightPanel("cart")}
+          >
+            Cart <span className="topbar-count">{cart?.items.reduce((count, item) => count + item.quantity, 0) ?? 0}</span>
+          </button>
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={rightPanel === "orders"}
+            onClick={() => setRightPanel("orders")}
+          >
+            Orders <span className="topbar-count">{orders.length}</span>
+          </button>
+        </nav>
         <div className="topbar-account"><span className="account-avatar">{accountEmail.slice(0, 1).toUpperCase() || "G"}</span><span>{accountEmail}</span></div>
       </header>
       <div className="app-shell">
@@ -646,6 +665,7 @@ export default function App() {
       </main>
 
       <CartPanel
+        section={rightPanel}
         cart={cart}
         orders={orders}
         previews={orderPreviews}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { CartSnapshot, OrderPreview, OrderRecord } from "../types";
 
 interface Props {
+  section: "cart" | "orders";
   cart: CartSnapshot | null;
   orders: OrderRecord[];
   previews: Record<string, OrderPreview>;
@@ -94,6 +95,7 @@ function RestaurantCheckout({
 }
 
 export function CartPanel({
+  section,
   cart,
   orders,
   previews,
@@ -105,53 +107,54 @@ export function CartPanel({
 }: Props) {
   return (
     <aside className="panel cart-panel">
-      <div className="panel-header"><strong>Your cart</strong></div>
+      <div className="panel-header"><strong>{section === "cart" ? "Your cart" : "Previous orders"}</strong></div>
       <div className="panel-body">
-        {!cart || cart.groups.length === 0 ? (
-          <p className="empty-panel-message">Your cart is empty. Choose a dish from the recommendations to add it.</p>
+        {section === "cart" ? (
+          !cart || cart.groups.length === 0 ? (
+            <p className="empty-panel-message">Your cart is empty. Choose a dish from the recommendations to add it.</p>
+          ) : (
+            <div className="cart-groups">
+              {cart.groups.map((group) => (
+                <RestaurantCheckout
+                  key={group.restaurant_id}
+                  group={group}
+                  preview={previews[group.restaurant_id]}
+                  busy={busy}
+                  onRemoveItem={onRemoveItem}
+                  onPreview={onPreview}
+                  onPlaceOrder={onPlaceOrder}
+                />
+              ))}
+            </div>
+          )
         ) : (
-          <div className="cart-groups">
-            {cart.groups.map((group) => (
-              <RestaurantCheckout
-                key={group.restaurant_id}
-                group={group}
-                preview={previews[group.restaurant_id]}
-                busy={busy}
-                onRemoveItem={onRemoveItem}
-                onPreview={onPreview}
-                onPlaceOrder={onPlaceOrder}
-              />
-            ))}
-          </div>
+          <section className="order-history">
+            {orders.length === 0 ? (
+              <p className="empty-panel-message">Orders placed with this account will appear here.</p>
+            ) : orders.map((order) => {
+              const canCancel = !["OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"].includes(order.status);
+              return (
+                <article className="order-history-card" key={order.order_id}>
+                  <div className="order-history-heading">
+                    <strong>{order.restaurant_name}</strong>
+                    <span className={`order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span>
+                  </div>
+                  <p>{order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</p>
+                  <div className="recommendation-meta">
+                    <span>INR {order.total_amount.toLocaleString("en-IN")}</span>
+                    <span><ClockIcon /> About {order.eta_minutes} min</span>
+                  </div>
+                  <small>Order ID: {order.order_id}</small>
+                  {canCancel && (
+                    <button type="button" className="text-button danger-text" onClick={() => onCancelOrder(order.order_id)} disabled={busy}>
+                      Cancel order
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </section>
         )}
-
-        <section className="order-history">
-          <h2>Previous orders</h2>
-          {orders.length === 0 ? (
-            <p className="empty-panel-message">Orders placed with this account will appear here.</p>
-          ) : orders.map((order) => {
-            const canCancel = !["OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"].includes(order.status);
-            return (
-              <article className="order-history-card" key={order.order_id}>
-                <div className="order-history-heading">
-                  <strong>{order.restaurant_name}</strong>
-                  <span className={`order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span>
-                </div>
-                <p>{order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</p>
-                <div className="recommendation-meta">
-                  <span>INR {order.total_amount.toLocaleString("en-IN")}</span>
-                  <span><ClockIcon /> About {order.eta_minutes} min</span>
-                </div>
-                <small>Order ID: {order.order_id}</small>
-                {canCancel && (
-                  <button type="button" className="text-button danger-text" onClick={() => onCancelOrder(order.order_id)} disabled={busy}>
-                    Cancel order
-                  </button>
-                )}
-              </article>
-            );
-          })}
-        </section>
       </div>
     </aside>
   );
