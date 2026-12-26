@@ -1,6 +1,7 @@
 // Why this file exists: provide the welcome entry screen and collect account/profile details.
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { BrandMark } from "./BrandMark";
 import { SUPPORTED_CITIES } from "../locations";
 import type { UserProfile } from "../types";
 
@@ -45,7 +46,7 @@ export function AuthScreen({
     <main className="auth-page">
       <header className="auth-topbar">
         <a className="brand-lockup" href="/" aria-label="Twiggy Genie home">
-          <span className="brand-mark">t</span>
+          <BrandMark />
           <span>Twiggy <b>Genie</b></span>
         </a>
         <span className="auth-top-note">GOOD FOOD, RIGHT ON TIME</span>

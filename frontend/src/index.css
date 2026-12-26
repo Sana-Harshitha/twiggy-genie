@@ -57,18 +57,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .brand-lockup b { color: var(--accent); font-weight: 800; }
 .brand-mark {
-  display: inline-grid;
+  display: block;
+  flex: 0 0 auto;
   width: 36px;
   height: 36px;
-  place-items: center;
-  color: white;
-  background: var(--accent);
-  border-radius: 12px 12px 12px 4px;
-  font-family: "Manrope", sans-serif;
-  font-size: 23px;
-  font-weight: 800;
-  line-height: 1;
-  box-shadow: 0 6px 16px rgba(240, 90, 53, 0.22);
+  color: var(--accent);
+  filter: drop-shadow(0 5px 10px rgba(240, 90, 53, 0.18));
 }
 
 /* Sign in and account creation */

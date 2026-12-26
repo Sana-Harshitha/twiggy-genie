@@ -18,6 +18,7 @@ import {
   updateAccount,
 } from "./api";
 import { AuthScreen } from "./components/AuthScreen";
+import { BrandMark } from "./components/BrandMark";
 import { CartPanel } from "./components/CartPanel";
 import { MessageBubble } from "./components/MessageBubble";
 import { ProfileBar } from "./components/ProfileBar";
@@ -514,7 +515,7 @@ export default function App() {
   }
 
   if (authChecking) {
-    return <div className="app-loading"><span className="brand-mark">t</span><p>Setting your table...</p></div>;
+    return <div className="app-loading"><BrandMark /><p>Setting your table...</p></div>;
   }
 
   if (!token) {
@@ -535,7 +536,7 @@ export default function App() {
     <div className="app-frame">
       <header className="app-topbar">
         <a className="brand-lockup" href="/" aria-label="Twiggy Genie home">
-          <span className="brand-mark">t</span>
+          <BrandMark />
           <span>Twiggy <b>Genie</b></span>
         </a>
         <div className="topbar-location">
