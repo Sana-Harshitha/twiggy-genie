@@ -249,7 +249,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .app-shell {
   display: grid;
   grid-template-columns: 265px minmax(0, 1fr) 285px;
-  min-height: calc(100vh - 72px);
+  height: calc(100vh - 72px);
+  min-height: 0;
   gap: 14px;
   padding: 16px 20px 20px;
 }
@@ -310,7 +311,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .field-inline input { width: 15px; min-height: auto; height: 15px; accent-color: var(--accent); }
 .account-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 13px; border-top: 1px solid #f2ebe5; }
 
-.chat-stream { flex: 1; min-height: 0; overflow-y: auto; padding: 17px; display: flex; flex-direction: column; gap: 14px; }
+.chat-stream { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 17px 17px 28px; display: flex; flex-direction: column; gap: 14px; }
 .welcome-content { display: flex; flex-direction: column; gap: 20px; }
 .delivery-hero { position: relative; min-height: 235px; overflow: hidden; border-radius: 16px; isolation: isolate; background: #563c2d; box-shadow: 0 10px 24px rgba(63, 43, 30, .1); }
 .delivery-hero::after { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(90deg, rgba(42,30,22,.86) 0%, rgba(42,30,22,.6) 49%, rgba(42,30,22,.08) 100%); }
@@ -353,7 +354,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .bubble { padding: 11px 14px; border-radius: 13px; white-space: pre-wrap; line-height: 1.55; font-size: 13px; }
 .msg.user .bubble { color: white; background: var(--accent); border-bottom-right-radius: 4px; }
 .msg.assistant .bubble { border: 1px solid #eee5dd; background: #fbf7f3; border-bottom-left-radius: 4px; }
-.composer { padding: 12px 13px; display: flex; align-items: flex-end; gap: 9px; border-top: 1px solid #f1e9e2; background: #fffdfa; }
+.composer { flex: 0 0 auto; position: relative; z-index: 1; padding: 12px 13px; display: flex; align-items: flex-end; gap: 9px; border-top: 1px solid #f1e9e2; background: #fffdfa; }
 .composer textarea { flex: 1; min-height: 42px; max-height: 130px; resize: vertical; padding: 11px 12px; border: 1px solid #ece1d8; border-radius: 11px; background: white; font-size: 12px; }
 .composer textarea::placeholder { color: #a99c91; }
 
@@ -382,7 +383,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .badge-ok { padding: 5px 8px; border-radius: 999px; color: #28714c; background: #e8f5ec; font-size: 9px; font-weight: 700; }
 
 @media (max-width: 1120px) {
-  .app-shell { grid-template-columns: 245px minmax(0, 1fr); }
+  .app-shell { height: auto; min-height: calc(100vh - 72px); grid-template-columns: 245px minmax(0, 1fr); grid-template-rows: minmax(600px, auto) auto; }
+  .app-shell > main.panel { height: min(70vh, 760px); min-height: 600px; }
   .app-shell > .panel:last-child { grid-column: 1 / -1; min-height: 180px; }
   .app-shell > .panel:last-child .panel-body { overflow: visible; }
   .auth-layout { gap: 48px; }
@@ -415,7 +417,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .topbar-actions { gap: 5px; }
   .topbar-actions .btn { padding: 7px 8px; font-size: 10px; white-space: nowrap; }
   .topbar-account > span:not(.account-avatar) { display: none; }
-  .app-shell { min-height: calc(100vh - 62px); display: flex; flex-direction: column; padding: 11px; gap: 11px; }
+  .app-shell { height: auto; min-height: calc(100vh - 62px); display: flex; flex-direction: column; padding: 11px; gap: 11px; }
   .app-shell > .panel { min-height: 380px; }
   .app-shell > .panel:first-child { min-height: 0; }
   .app-shell > .panel:last-child { min-height: 180px; }
@@ -427,7 +429,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .food-card-copy { padding: 10px 12px; }
   .food-card-copy strong { font-size: 11px; }
   .food-card-copy small { font-size: 10px; }
-  .chat-stream { padding: 12px; }
+  .chat-stream { padding: 12px 12px 24px; }
   .msg { max-width: 94%; }
 }
 @media (max-width: 410px) {
