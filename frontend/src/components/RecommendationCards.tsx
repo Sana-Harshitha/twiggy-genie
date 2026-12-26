@@ -191,17 +191,17 @@ export function RecommendationCards({
   }
 
   return (
-    <>
+    <div className="recommendation-results">
       {showFilterPanel && (
         <section className="dish-filter-panel" aria-label="Filter and sort dish recommendations">
-          <div className="dish-filter-heading">
-            <strong>Filter &amp; Sort</strong>
-            <span aria-live="polite">
-              Showing {sortedDishes.length} of {dishRecommendations.length} dishes
-            </span>
-          </div>
           <div className="dish-filter-controls">
-            <label htmlFor={`${filterId}-sort`}>
+            <div className="dish-filter-summary">
+              <strong>Filter &amp; Sort</strong>
+              <span aria-live="polite">
+                Showing {sortedDishes.length} of {dishRecommendations.length} dishes
+              </span>
+            </div>
+            <label className="dish-filter-field dish-filter-sort" htmlFor={`${filterId}-sort`}>
               Sort by
               <select
                 id={`${filterId}-sort`}
@@ -221,7 +221,7 @@ export function RecommendationCards({
               <input type="checkbox" checked={underBudget} onChange={(event) => setUnderBudget(event.target.checked)} />
               Under budget
             </label>
-            <label htmlFor={`${filterId}-price`}>
+            <label className="dish-filter-field dish-filter-max-price" htmlFor={`${filterId}-price`}>
               Max price
               <input
                 id={`${filterId}-price`}
@@ -233,7 +233,7 @@ export function RecommendationCards({
                 placeholder="Any"
               />
             </label>
-            <label htmlFor={`${filterId}-restaurant`}>
+            <label className="dish-filter-field dish-filter-restaurant" htmlFor={`${filterId}-restaurant`}>
               Restaurant
               <select
                 id={`${filterId}-restaurant`}
@@ -247,7 +247,7 @@ export function RecommendationCards({
               </select>
             </label>
             {variants.length > 0 && (
-              <label htmlFor={`${filterId}-variant`}>
+              <label className="dish-filter-field dish-filter-variant" htmlFor={`${filterId}-variant`}>
                 Variant
                 <select id={`${filterId}-variant`} value={variantFilter} onChange={(event) => setVariantFilter(event.target.value)}>
                   <option value="">All variants</option>
@@ -255,7 +255,7 @@ export function RecommendationCards({
                 </select>
               </label>
             )}
-            <label htmlFor={`${filterId}-rating`}>
+            <label className="dish-filter-field dish-filter-rating" htmlFor={`${filterId}-rating`}>
               Min rating
               <select id={`${filterId}-rating`} value={minRating} onChange={(event) => setMinRating(event.target.value)}>
                 <option value="">Any rating</option>
@@ -340,6 +340,6 @@ export function RecommendationCards({
         ),
       )}
       </div>
-    </>
+    </div>
   );
 }

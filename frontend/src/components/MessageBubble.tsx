@@ -32,8 +32,9 @@ export function MessageBubble({
   isStreaming,
   onAddDish,
 }: Props) {
+  const hasDishRecommendations = message.recommendations?.some((item) => item.kind === "dish") ?? false;
   return (
-    <div className={`msg ${message.role}`}>
+    <div className={`msg ${message.role}${hasDishRecommendations ? " has-dish-recommendations" : ""}`}>
       {message.role === "assistant" && message.tools.length > 0 && (
         <div className="chip-row" style={{ marginTop: 0 }}>
           {message.tools.map((t, idx) => (
