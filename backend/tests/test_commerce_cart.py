@@ -149,6 +149,46 @@ class MultiRestaurantCartTests(unittest.TestCase):
         self.assertIsNone(dish["distance_km"])
         self.assertIsInstance(dish["eta_minutes"], int)
 
+    def test_get_menu_excludes_saved_allergens_and_reports_guardrail_summary(self) -> None:
+        self.user.allergens = [" Peanut "]
+        self.db.add(
+            Dish(
+                id="D0003",
+                restaurant_id="R001",
+                name="Peanut Chikki Large",
+                veg_type="veg",
+                jain_friendly=True,
+                spice_level=1,
+                allergens=[],
+                price=180,
+                prep_minutes=10,
+                rating=4.5,
+            )
+        )
+        self.db.add(
+            Dish(
+                id="D0004",
+                restaurant_id="R001",
+                name="Sweet Chikki",
+                veg_type="veg",
+                jain_friendly=True,
+                spice_level=1,
+                allergens=["PEANUT"],
+                price=160,
+                prep_minutes=10,
+                rating=4.4,
+            )
+        )
+        self.db.commit()
+
+        menu = commerce.get_menu(self.db, self.user, "R001")
+
+        returned_ids = {dish["dish_id"] for dish in menu["dishes"]}
+        self.assertNotIn("D0003", returned_ids)
+        self.assertNotIn("D0004", returned_ids)
+        self.assertEqual(menu["excluded_dish_count"], 2)
+        self.assertEqual(menu["excluded_allergens"], ["peanut"])
+
     def test_search_dishes_filters_sorts_and_paginates(self) -> None:
         self.db.add(
             Dish(

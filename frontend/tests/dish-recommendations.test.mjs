@@ -65,6 +65,7 @@ test("profile filtering never returns a dish containing a saved allergen", () =>
     [
       dish("Safe"),
       dish("Peanut", 250, { allergens: ["Peanut"] }),
+      dish("Peanut Chikki Large"),
       dish("Blocked", 250, { allowed: false }),
     ],
     "Bengaluru",
@@ -73,4 +74,15 @@ test("profile filtering never returns a dish containing a saved allergen", () =>
   );
 
   assert.deepEqual(visible.map((item) => item.id), ["Safe"]);
+});
+
+test("allergen matching catches saved allergens in dish names even when metadata is missing", () => {
+  const visible = filterDishRecommendations(
+    [dish("Peanut Chikki Large"), dish("Fruit Custard")],
+    "Bengaluru",
+    "veg",
+    [" PEANUT "],
+  );
+
+  assert.deepEqual(visible.map((item) => item.id), ["Fruit Custard"]);
 });

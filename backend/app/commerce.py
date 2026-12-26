@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.guardrails import (
     check_dish_allowed,
     check_restaurant_open,
+    matching_saved_allergens,
     requires_high_value_reconfirmation,
     sanitize_description,
 )
@@ -150,7 +151,21 @@ def get_menu(
         query = query.filter(Dish.spice_level <= int(max_spice_level))
     dishes = query.order_by(Dish.id.asc()).all()
     items: list[dict[str, Any]] = []
+    excluded_dish_count = 0
+    excluded_allergens: set[str] = set()
+    saved_allergens = {
+        allergen.strip().lower()
+        for allergen in (user.allergens or [])
+        if isinstance(allergen, str) and allergen.strip()
+    }
     for dish in dishes:
+        conflicts = matching_saved_allergens(dish, user.allergens)
+        if str(getattr(dish, "veg_type", "") or "").strip().lower() == "egg" and "egg" in saved_allergens:
+            conflicts.add("egg")
+        if conflicts:
+            excluded_dish_count += 1
+            excluded_allergens.update(conflicts)
+            continue
         allowed, reasons = check_dish_allowed(dish, diet=user.diet, allergens=user.allergens)
         if only_allowed and not allowed:
             continue
@@ -202,6 +217,8 @@ def get_menu(
             "description": sanitize_description(restaurant.description),
         },
         "dishes": items,
+        "excluded_dish_count": excluded_dish_count,
+        "excluded_allergens": sorted(excluded_allergens),
     }
 
 

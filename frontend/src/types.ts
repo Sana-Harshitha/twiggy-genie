@@ -24,6 +24,7 @@ export interface ChatMessage {
   content: string;
   tools: string[];
   recommendations?: Recommendation[];
+  excludedAllergens?: string[];
 }
 
 export interface CartItem {

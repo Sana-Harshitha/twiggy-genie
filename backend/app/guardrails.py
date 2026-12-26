@@ -39,6 +39,30 @@ def check_restaurant_open(restaurant: Any) -> tuple[bool, str | None]:
     return True, None
 
 
+def matching_saved_allergens(dish: Any, allergens: list[str] | None) -> set[str]:
+    """Return saved allergens found in dish metadata or its name."""
+    saved = {
+        allergen.strip().lower()
+        for allergen in (allergens or [])
+        if isinstance(allergen, str) and allergen.strip()
+    }
+    ingredients = {
+        allergen.strip().lower()
+        for allergen in (getattr(dish, "allergens", None) or [])
+        if isinstance(allergen, str) and allergen.strip()
+    }
+    name_tokens = re.findall(r"[a-z0-9]+", str(getattr(dish, "name", "")).lower())
+    matches = saved & ingredients
+    for allergen in saved - matches:
+        allergen_tokens = re.findall(r"[a-z0-9]+", allergen)
+        if allergen_tokens and any(
+            name_tokens[index:index + len(allergen_tokens)] == allergen_tokens
+            for index in range(len(name_tokens) - len(allergen_tokens) + 1)
+        ):
+            matches.add(allergen)
+    return matches
+
+
 def check_dish_allowed(
     dish: Any,
     diet: str | None = None,
@@ -51,6 +75,12 @@ def check_dish_allowed(
     veg_type = (getattr(dish, "veg_type", "") or "").strip().lower()
     jain_friendly = bool(getattr(dish, "jain_friendly", False))
 
+    user_allergens = {
+        allergen.strip().lower()
+        for allergen in (allergens or [])
+        if isinstance(allergen, str) and allergen.strip()
+    }
+    conflicts = matching_saved_allergens(dish, allergens)
     if diet_norm == "veg":
         if veg_type != "veg":
             reasons.append(f"Dish {dish.id} is {veg_type}, not veg.")
@@ -61,15 +91,11 @@ def check_dish_allowed(
         if veg_type not in {"veg", "egg"}:
             reasons.append(f"Dish {dish.id} is {veg_type}, not allowed for eggetarian.")
 
-    user_allergens = {a.strip().lower() for a in (allergens or []) if a and a.strip()}
-    dish_allergens = {a.strip().lower() for a in (getattr(dish, "allergens", None) or []) if a and a.strip()}
-
     if veg_type == "egg" and "egg" in user_allergens:
         reasons.append(f"Dish {dish.id} contains egg.")
 
-    conflicts = sorted(user_allergens & dish_allergens)
     if conflicts:
-        reasons.append(f"Dish {dish.id} contains restricted allergens: {', '.join(conflicts)}.")
+        reasons.append(f"Dish {dish.id} contains restricted allergens: {', '.join(sorted(conflicts))}.")
 
     return (len(reasons) == 0), reasons
 

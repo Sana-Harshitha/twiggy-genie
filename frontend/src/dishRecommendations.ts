@@ -13,9 +13,24 @@ function matchesDiet(dish: DishRecommendation, diet: DietType): boolean {
   return dish.dietType !== "unknown";
 }
 
-function matchesAllergens(dish: DishRecommendation, allergens: Set<string>): boolean {
-  if (dish.dietType === "egg" && allergens.has("egg")) return false;
-  return !dish.allergens.some((allergen) => allergens.has(allergen.trim().toLowerCase()));
+function containsAllergenName(dishName: string, allergen: string): boolean {
+  const nameTokens = dishName.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const allergenTokens = allergen.match(/[a-z0-9]+/g) ?? [];
+  return allergenTokens.length > 0 && nameTokens.some((_, index) => (
+    allergenTokens.every((token, offset) => nameTokens[index + offset] === token)
+  ));
+}
+
+export function getDishAllergenConflicts(dish: DishRecommendation, allergens: string[]): string[] {
+  const allergenSet = new Set(allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean));
+  const dishAllergens = new Set(dish.allergens.map((allergen) => allergen.trim().toLowerCase()));
+  const conflicts = new Set(
+    [...allergenSet].filter((allergen) => (
+      dishAllergens.has(allergen) || containsAllergenName(dish.name, allergen)
+    )),
+  );
+  if (dish.dietType === "egg" && allergenSet.has("egg")) conflicts.add("egg");
+  return [...conflicts].sort();
 }
 
 export function filterDishRecommendations(
@@ -25,12 +40,11 @@ export function filterDishRecommendations(
   allergens: string[],
 ): DishRecommendation[] {
   const normalizedCity = city.trim().toLowerCase();
-  const allergenSet = new Set(allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean));
   return dishes.filter((dish) => (
     dish.allowed
     && (!normalizedCity || dish.city.trim().toLowerCase() === normalizedCity)
     && matchesDiet(dish, diet)
-    && matchesAllergens(dish, allergenSet)
+    && getDishAllergenConflicts(dish, allergens).length === 0
   ));
 }
 

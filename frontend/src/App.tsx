@@ -100,6 +100,20 @@ function asksForRestaurants(message: string): boolean {
   );
 }
 
+function extractExcludedAllergens(toolResults: AgentToolResult[]): string[] {
+  const excludedAllergens = new Set<string>();
+  for (const toolResult of toolResults) {
+    const result = asRecord(toolResult.result);
+    if (!result || !Array.isArray(result.excluded_allergens)) continue;
+    for (const allergen of result.excluded_allergens) {
+      if (typeof allergen === "string" && allergen.trim()) {
+        excludedAllergens.add(allergen.trim().toLowerCase());
+      }
+    }
+  }
+  return [...excludedAllergens].sort();
+}
+
 function extractRecommendations(
   toolResults: AgentToolResult[],
   userMessage: string,
@@ -447,6 +461,7 @@ export default function App() {
     let replyText = "";
     const toolsUsed: string[] = [];
     let recommendations: Recommendation[] = [];
+    let excludedAllergens: string[] = [];
 
     const handleEvent = (evt: SseEvent) => {
       if (evt.type === "error") {
@@ -456,6 +471,7 @@ export default function App() {
 
       if (evt.tool_results) {
         recommendations = extractRecommendations(evt.tool_results, trimmed);
+        excludedAllergens = extractExcludedAllergens(evt.tool_results);
       }
 
       const toolName = evt.tool ?? evt.tool_name;
@@ -472,7 +488,7 @@ export default function App() {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
-            ? { ...m, content: replyText, tools: [...toolsUsed], recommendations }
+            ? { ...m, content: replyText, tools: [...toolsUsed], recommendations, excludedAllergens }
             : m,
         ),
       );
