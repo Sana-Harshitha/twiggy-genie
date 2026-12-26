@@ -106,13 +106,13 @@ export function RecommendationCards({
     <div className="recommendation-results">
       {showFilterPanel && (
         <section className="dish-filter-panel" aria-label="Filter and sort dish recommendations">
+          <div className="dish-filter-heading">
+            <strong>Filter &amp; Sort</strong>
+            <span className="dish-filter-count" aria-live="polite">
+              Showing {sortedDishes.length} of {dishRecommendations.length} dishes
+            </span>
+          </div>
           <div className="dish-filter-controls">
-            <div className="dish-filter-summary">
-              <strong>Filter &amp; Sort</strong>
-              <span aria-live="polite">
-                Showing {sortedDishes.length} of {dishRecommendations.length} dishes
-              </span>
-            </div>
             <label className="dish-filter-field dish-filter-sort" htmlFor={`${filterId}-sort`}>
               Sort by
               <select
