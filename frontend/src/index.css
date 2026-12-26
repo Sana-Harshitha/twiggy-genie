@@ -311,7 +311,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .field-inline input { width: 15px; min-height: auto; height: 15px; accent-color: var(--accent); }
 .account-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 13px; border-top: 1px solid #f2ebe5; }
 
-.chat-stream { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 17px 17px 28px; display: flex; flex-direction: column; gap: 14px; }
+.chat-stream { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 17px 17px 34px; display: flex; flex-direction: column; gap: 14px; }
 .welcome-content { display: flex; flex-direction: column; gap: 20px; }
 .delivery-hero { position: relative; min-height: 235px; overflow: hidden; border-radius: 16px; isolation: isolate; background: #563c2d; box-shadow: 0 10px 24px rgba(63, 43, 30, .1); }
 .delivery-hero::after { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(90deg, rgba(42,30,22,.86) 0%, rgba(42,30,22,.6) 49%, rgba(42,30,22,.08) 100%); }
@@ -429,7 +429,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .food-card-copy { padding: 10px 12px; }
   .food-card-copy strong { font-size: 11px; }
   .food-card-copy small { font-size: 10px; }
-  .chat-stream { padding: 12px 12px 24px; }
+  .chat-stream { padding: 12px 12px 28px; }
   .msg { max-width: 94%; }
 }
 @media (max-width: 410px) {
@@ -455,16 +455,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: #fff;
   box-shadow: 0 6px 18px rgba(89, 55, 33, .055);
 }
+.dish-card { display: flex; flex-direction: column; }
 .recommendation-kicker { color: var(--accent-dark); font-size: 9px; font-weight: 600; letter-spacing: 0.2px; }
 .recommendation-card h3 { margin: 5px 0; font: 700 14px/1.35 "Manrope", sans-serif; }
+.dish-card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 7px; margin: 5px 0; }
+.dish-card-title h3 { min-width: 0; margin: 0; }
+.dish-variant { flex: 0 0 auto; padding: 3px 7px; border: 1px solid #f1e2d6; border-radius: 999px; color: #71655c; background: #faf6f2; font-size: 9px; line-height: 1.3; }
 .recommendation-card p { margin: 0 0 10px; color: var(--ink-muted); font-size: 11px; line-height: 1.45; }
 .recommendation-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; color: #665c53; font-size: 10px; }
 .recommendation-meta > span, .eta-label { display: inline-flex; align-items: center; gap: 5px; }
+.dish-recommendation-meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; justify-content: stretch; gap: 7px 8px; min-height: 38px; font-size: 9px; }
+.dish-recommendation-meta > * { min-width: 0; white-space: nowrap; }
+.dish-recommendation-meta > strong { overflow: hidden; text-overflow: ellipsis; }
 .clock-icon { width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .open-status, .closed-status { display: inline-block; margin-top: 9px; font-size: 9px; font-weight: 700; }
 .open-status { color: var(--green); }
 .closed-status { color: var(--err-ink); }
 .recommendation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 11px; }
+.dish-card .recommendation-actions { margin-top: auto; padding-top: 11px; }
 .recommendation-actions > span { width: 100%; color: #665c53; font-size: 10px; }
 .recommendation-actions .btn { min-height: 32px; }
 .cart-panel .panel-body { padding: 12px; }

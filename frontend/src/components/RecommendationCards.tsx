@@ -204,11 +204,14 @@ export function RecommendationCards({
             </span>
           </article>
         ) : (
-          <article className="recommendation-card" key={`dish-${item.id}`}>
+          <article className="recommendation-card dish-card" key={`dish-${item.id}`}>
             <span className="recommendation-kicker">Dish</span>
-            <h3>{item.name}</h3>
+            <div className="dish-card-title">
+              <h3>{item.name}</h3>
+              {item.variant && <span className="dish-variant">{item.variant}</span>}
+            </div>
             <p>{item.restaurantName} · {item.city}</p>
-            <div className="recommendation-meta">
+            <div className="recommendation-meta dish-recommendation-meta">
               <strong>{item.price === null ? "Price unavailable" : `INR ${item.price.toLocaleString("en-IN")}`}</strong>
               <span>
                 <ClockIcon />
