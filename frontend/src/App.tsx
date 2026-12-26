@@ -7,7 +7,6 @@ import {
   deleteAccount,
   fetchAccount,
   fetchCart,
-  fetchMoreDishes as fetchDishesFromDb,
   fetchOrders,
   loginAccount,
   placeRestaurantOrder,
@@ -30,8 +29,6 @@ import type {
   CartSnapshot,
   ChatMessage,
   DishRecommendation,
-  DishRecommendationPage,
-  DishSearchFilters,
   OrderPreview,
   OrderRecord,
   Recommendation,
@@ -508,26 +505,6 @@ export default function App() {
     void sendPrompt(input);
   }
 
-  async function handleFetchMoreDishes(
-    filters: Omit<DishSearchFilters, "city" | "diet">,
-  ): Promise<DishRecommendationPage> {
-    if (!token) throw new Error("Sign in to fetch more dishes.");
-    const page = await fetchDishesFromDb(token, {
-      ...filters,
-      city: profile.city,
-      diet: profile.diet,
-    });
-    const items = page.items
-      .map((item) => normalizeDishRecommendation(item))
-      .filter((item): item is DishRecommendation => item !== null);
-    return {
-      items,
-      total: page.total,
-      next_offset: page.next_offset,
-      has_more: page.has_more,
-    };
-  }
-
   if (authChecking) {
     return <div className="app-loading"><BrandMark /><p>Setting your table...</p></div>;
   }
@@ -662,8 +639,6 @@ export default function App() {
                 city={profile.city}
                 diet={profile.diet}
                 allergens={allergenInput.split(",").map((allergen) => allergen.trim()).filter(Boolean)}
-                canFetchFromDb={!mockMode}
-                onFetchMoreDishes={handleFetchMoreDishes}
                 isStreaming={loading && idx === messages.length - 1 && m.role === "assistant"}
                 onAddDish={(dishId) => void handleAddDish(dishId)}
               />

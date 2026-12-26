@@ -3,8 +3,6 @@ import { useId, useState } from "react";
 import type {
   DietType,
   DishRecommendation,
-  DishRecommendationPage,
-  DishSearchFilters,
   DishSortBy,
   Recommendation,
   RestaurantRecommendation,
@@ -17,20 +15,7 @@ interface Props {
   city: string;
   diet: DietType;
   allergens: string[];
-  canFetchFromDb: boolean;
-  onFetchMoreDishes: (
-    filters: Omit<DishSearchFilters, "city" | "diet">,
-  ) => Promise<DishRecommendationPage>;
   onAddDish: (dishId: string) => void;
-}
-
-interface DbPageState {
-  queryKey: string;
-  items: DishRecommendation[];
-  nextOffset: number;
-  hasMore: boolean;
-  loading: boolean;
-  error: string | null;
 }
 
 function isDishSortBy(value: string): value is DishSortBy {
@@ -56,8 +41,6 @@ export function RecommendationCards({
   city,
   diet,
   allergens,
-  canFetchFromDb,
-  onFetchMoreDishes,
   onAddDish,
 }: Props) {
   const [selectedDishId, setSelectedDishId] = useState<string | null>(null);
@@ -77,39 +60,11 @@ export function RecommendationCards({
   const effectiveMinRating = parsedMinRating !== null && Number.isFinite(parsedMinRating)
     ? parsedMinRating
     : null;
-  const dbQueryKey = JSON.stringify({
-    city,
-    diet,
-    allergens: [...normalizedAllergens].sort(),
-    budget: underBudget ? budget : null,
-    maxPrice: effectiveMaxPrice,
-    underBudget,
-    minRating: effectiveMinRating,
-    restaurantFilter,
-    sortBy,
-  });
-  const [dbPageState, setDbPageState] = useState<DbPageState>({
-    queryKey: dbQueryKey,
-    items: [],
-    nextOffset: 0,
-    hasMore: true,
-    loading: false,
-    error: null,
-  });
-  const queryMatchesDbState = dbPageState.queryKey === dbQueryKey;
-  const fetchedDishes = queryMatchesDbState ? dbPageState.items : [];
-  const dbNextOffset = queryMatchesDbState ? dbPageState.nextOffset : 0;
-  const dbHasMore = queryMatchesDbState ? dbPageState.hasMore : true;
-  const dbLoading = queryMatchesDbState && dbPageState.loading;
-  const dbError = queryMatchesDbState ? dbPageState.error : null;
 
   const sourceDishes = recommendations.filter(
     (item): item is DishRecommendation => item.kind === "dish" && item.allowed,
   );
-  const combinedDishes = [...new Map(
-    [...sourceDishes, ...fetchedDishes].map((item) => [item.dishId, item]),
-  ).values()];
-  const dishRecommendations = filterDishRecommendations(combinedDishes, city, diet, normalizedAllergens);
+  const dishRecommendations = filterDishRecommendations(sourceDishes, city, diet, normalizedAllergens);
   const restaurantRecommendations = recommendations.filter(
     (item): item is RestaurantRecommendation => (
       item.kind === "restaurant"
@@ -136,7 +91,7 @@ export function RecommendationCards({
   const hasActiveFilters = underBudget || Boolean(
     maxPrice || restaurantFilter || variantFilter || minRating || sortBy !== "relevance",
   );
-  const showFilterPanel = sourceDishes.length > 0 || fetchedDishes.length > 0;
+  const showFilterPanel = sourceDishes.length > 0;
 
   function resetFilters() {
     setSortBy("relevance");
@@ -145,49 +100,6 @@ export function RecommendationCards({
     setRestaurantFilter("");
     setVariantFilter("");
     setMinRating("");
-  }
-
-  async function fetchNextPage() {
-    if (!canFetchFromDb || dbLoading || !dbHasMore) return;
-    const requestKey = dbQueryKey;
-    setDbPageState((current) => ({
-      queryKey: requestKey,
-      items: current.queryKey === requestKey ? current.items : [],
-      nextOffset: current.queryKey === requestKey ? current.nextOffset : 0,
-      hasMore: current.queryKey === requestKey ? current.hasMore : true,
-      loading: true,
-      error: null,
-    }));
-    try {
-      const page = await onFetchMoreDishes({
-        maxPrice: effectiveMaxPrice,
-        underBudget,
-        minRating: effectiveMinRating,
-        restaurantId: restaurantFilter || null,
-        sortBy,
-        offset: dbNextOffset,
-        limit: 20,
-      });
-      setDbPageState((current) => {
-        if (current.queryKey !== requestKey) return current;
-        return {
-          ...current,
-          items: [...new Map(
-            [...current.items, ...page.items].map((item) => [item.dishId, item]),
-          ).values()],
-          nextOffset: page.next_offset,
-          hasMore: page.has_more,
-        };
-      });
-    } catch (error) {
-      setDbPageState((current) => current.queryKey !== requestKey
-        ? current
-        : { ...current, error: error instanceof Error ? error.message : "Could not fetch more dishes." });
-    } finally {
-      setDbPageState((current) => current.queryKey !== requestKey
-        ? current
-        : { ...current, loading: false });
-    }
   }
 
   return (
@@ -266,16 +178,6 @@ export function RecommendationCards({
             <button type="button" className="btn dish-filter-reset" onClick={resetFilters} disabled={!hasActiveFilters}>
               Reset
             </button>
-            {canFetchFromDb && (
-              <button
-                type="button"
-                className="btn dish-fetch-more"
-                onClick={() => void fetchNextPage()}
-                disabled={dbLoading || !dbHasMore}
-              >
-                {dbLoading ? "Fetching..." : dbHasMore ? "Fetch more from DB" : "No more dishes"}
-              </button>
-            )}
           </div>
         </section>
       )}
@@ -285,7 +187,6 @@ export function RecommendationCards({
           <button type="button" className="text-button" onClick={resetFilters}>Clear filters</button>
         </p>
       )}
-      {dbError && <p className="dish-fetch-error" role="alert">{dbError}</p>}
       <div className="recommendation-grid" aria-label="Food and restaurant recommendations">
       {[...restaurantRecommendations, ...sortedDishes].map((item) =>
         item.kind === "restaurant" ? (

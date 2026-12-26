@@ -2,8 +2,6 @@
 import type {
   ChatMessage,
   DietType,
-  DishRecommendationPage,
-  DishSearchFilters,
 } from "../types";
 import { RecommendationCards } from "./RecommendationCards";
 
@@ -13,10 +11,6 @@ interface Props {
   city: string;
   diet: DietType;
   allergens: string[];
-  canFetchFromDb: boolean;
-  onFetchMoreDishes: (
-    filters: Omit<DishSearchFilters, "city" | "diet">,
-  ) => Promise<DishRecommendationPage>;
   isStreaming?: boolean;
   onAddDish: (dishId: string) => void;
 }
@@ -27,8 +21,6 @@ export function MessageBubble({
   city,
   diet,
   allergens,
-  canFetchFromDb,
-  onFetchMoreDishes,
   isStreaming,
   onAddDish,
 }: Props) {
@@ -55,8 +47,6 @@ export function MessageBubble({
           city={city}
           diet={diet}
           allergens={allergens}
-          canFetchFromDb={canFetchFromDb}
-          onFetchMoreDishes={onFetchMoreDishes}
           onAddDish={onAddDish}
         />
       )}

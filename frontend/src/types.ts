@@ -127,58 +127,6 @@ export interface DishRecommendation {
 export type Recommendation = RestaurantRecommendation | DishRecommendation;
 export type DishSortBy = "relevance" | "price-asc" | "price-desc" | "eta" | "rating";
 
-export interface DishSearchFilters {
-  city: string;
-  diet: DietType;
-  maxPrice: number | null;
-  underBudget: boolean;
-  minRating: number | null;
-  restaurantId: string | null;
-  sortBy: DishSortBy;
-  offset: number;
-  limit: number;
-}
-
-export interface DishSearchItem {
-  id: string;
-  dish_id: string;
-  restaurant_id: string;
-  name: string;
-  diet_type: string;
-  veg_type: string;
-  jain_friendly: boolean;
-  spice_level: number;
-  allergens: string[];
-  price: number;
-  price_inr: number;
-  prep_minutes: number;
-  eta_minutes: number;
-  distance_km: number | null;
-  rating: number;
-  restaurant_name: string;
-  restaurant_rating: number;
-  city: string;
-  variant: string | null;
-  allowed_for_profile: true;
-  guardrail_reasons: string[];
-}
-
-export interface DishSearchPage {
-  items: DishSearchItem[];
-  total: number;
-  offset: number;
-  limit: number;
-  next_offset: number;
-  has_more: boolean;
-}
-
-export interface DishRecommendationPage {
-  items: DishRecommendation[];
-  total: number;
-  next_offset: number;
-  has_more: boolean;
-}
-
 export interface AgentToolResult {
   tool: string;
   args?: Record<string, unknown>;

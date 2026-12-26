@@ -3,8 +3,6 @@ import type {
   AccountInfo,
   AccountSession,
   CartSnapshot,
-  DishSearchFilters,
-  DishSearchPage,
   OrderPreviewResponse,
   ChatMessage,
   OrderRecord,
@@ -95,21 +93,6 @@ export function removeCartItem(token: string, dishId: string): Promise<CartSnaps
 
 export function fetchOrders(token: string): Promise<OrderRecord[]> {
   return accountRequest("/api/orders", "GET", undefined, token);
-}
-
-export function fetchMoreDishes(token: string, filters: DishSearchFilters): Promise<DishSearchPage> {
-  const query = new URLSearchParams({
-    city: filters.city,
-    diet: filters.diet,
-    under_budget: String(filters.underBudget),
-    sort_by: filters.sortBy,
-    offset: String(filters.offset),
-    limit: String(filters.limit),
-  });
-  if (filters.maxPrice !== null) query.set("max_price", String(filters.maxPrice));
-  if (filters.minRating !== null) query.set("min_rating", String(filters.minRating));
-  if (filters.restaurantId) query.set("restaurant_id", filters.restaurantId);
-  return accountRequest(`/api/recommendations/dishes?${query}`, "GET", undefined, token);
 }
 
 export function previewRestaurantOrder(token: string, restaurantId: string): Promise<OrderPreviewResponse> {
