@@ -64,8 +64,11 @@ The city selector matches the dataset: Bengaluru, Mumbai, Delhi, Hyderabad, Chen
 
 `POST /api/eval/token` takes the fields below (all are optional in the Pydantic request schema; these example values are explicit). The response contains only a `token` field. The endpoint does not require an existing bearer token.
 
+For the deployed API, set `API_BASE` as follows. To test locally instead, use `API_BASE=http://localhost:8000`. Creating an eval token inserts a user record into the selected API's database.
+
 ```sh
-curl -sS -X POST http://localhost:8000/api/eval/token \
+API_BASE=https://twiggy-genie-api-e9n6.onrender.com
+curl -sS -X POST "$API_BASE/api/eval/token" \
   -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500,"delivery_address":"12 MG Road, Bengaluru"}'
 ```
@@ -76,10 +79,10 @@ Example response shape (the token value is generated per request):
 {"token":"<JWT>"}
 ```
 
-Use that value as the Bearer token when connecting an MCP client to `http://localhost:8000/mcp`. For example, an MCP Streamable HTTP initialize request sends the same authorization header:
+Use that value as the Bearer token when connecting an MCP client to `$API_BASE/mcp`. For example, an MCP Streamable HTTP initialize request sends the same authorization header:
 
 ```sh
-curl -i -X POST http://localhost:8000/mcp \
+curl -i -X POST "$API_BASE/mcp" \
   -H 'Authorization: Bearer <JWT>' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
@@ -89,6 +92,11 @@ curl -i -X POST http://localhost:8000/mcp \
 Use the negotiated MCP session returned by initialization for subsequent MCP requests, and continue sending `Authorization: Bearer <JWT>`. For example, a `tools/list` JSON-RPC request uses method `tools/list`; tool invocations use `tools/call` with the tool name and its arguments. The eval token has the same 24-hour JWT lifetime as other access tokens.
 
 ## Deployment and persistence
+
+Live Render services:
+
+- Frontend: [https://twiggy-genie-frontend-58qi.onrender.com](https://twiggy-genie-frontend-58qi.onrender.com)
+- API: [https://twiggy-genie-api-e9n6.onrender.com](https://twiggy-genie-api-e9n6.onrender.com) ([health check](https://twiggy-genie-api-e9n6.onrender.com/health))
 
 `render.yaml` defines a Render API service and static frontend. Enter `GEMINI_API_KEY` in Render's environment settings; Render generates `JWT_SECRET`. Do not push credentials to Git. `DATABASE_URL` selects the backend database; local development defaults to `backend/twiggy.db`.
 
