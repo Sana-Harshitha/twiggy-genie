@@ -51,12 +51,42 @@ The city selector matches the dataset: Bengaluru, Mumbai, Delhi, Hyderabad, Chen
 
 - `POST /api/signup`, `POST /api/login`: create/sign in to an account and receive a bearer token.
 - `GET /api/account`, `PUT /api/account`, `DELETE /api/account`: read, update, and delete the authenticated account.
+- `POST /api/eval/token`: create an isolated evaluation user and return a bearer token.
+- `GET /api/recommendations/dishes`: search and paginate dishes using profile-safe filters.
 - `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`: view and edit the authenticated cart.
 - `POST /api/orders/preview`, `POST /api/orders`: preview and place one restaurant's order.
 - `GET /api/orders`, `POST /api/orders/{order_id}/cancel`: view history and cancel an eligible order.
 - `POST /api/chat`: send authenticated messages to the agent.
 - `GET /health`: service health check.
 - `/mcp`: authenticated MCP tools for the commerce functions.
+
+## Testing with MCP & Eval Token
+
+`POST /api/eval/token` takes the fields below (all are optional in the Pydantic request schema; these example values are explicit). The response contains only a `token` field. The endpoint does not require an existing bearer token.
+
+```sh
+curl -sS -X POST http://localhost:8000/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500,"delivery_address":"12 MG Road, Bengaluru"}'
+```
+
+Example response shape (the token value is generated per request):
+
+```json
+{"token":"<JWT>"}
+```
+
+Use that value as the Bearer token when connecting an MCP client to `http://localhost:8000/mcp`. For example, an MCP Streamable HTTP initialize request sends the same authorization header:
+
+```sh
+curl -i -X POST http://localhost:8000/mcp \
+  -H 'Authorization: Bearer <JWT>' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1.0.0"}}}'
+```
+
+Use the negotiated MCP session returned by initialization for subsequent MCP requests, and continue sending `Authorization: Bearer <JWT>`. For example, a `tools/list` JSON-RPC request uses method `tools/list`; tool invocations use `tools/call` with the tool name and its arguments. The eval token has the same 24-hour JWT lifetime as other access tokens.
 
 ## Deployment and persistence
 
@@ -67,3 +97,15 @@ The included free Render setup stores SQLite in `/tmp/twiggy.db`, which is tempo
 ## Evaluation
 
 `backend/scripts/run_evals.py` runs the intent scenarios in `data/intents.json` and writes reports to `backend/eval_reports/`. It calls Gemini and therefore requires a valid API key and available model quota.
+
+The checked-in report currently contains 40 `ERROR` cases (no cases completed). The recorded errors include Gemini quota exhaustion and an SSL EOF; the report schema does not record latency or cost, and errored cases have no tool-call results. Constraint checks run only after a successful agent response, so a constraint-violation rate cannot be derived from this report.
+
+| Metric | Current checked-in report |
+|---|---:|
+| Task success | 0/40 completed; 40 errors |
+| Constraint violations | Not measurable: evaluations errored before checks completed |
+| Average tool calls | Not available: errored cases have no tool-call records |
+| Latency | Not recorded |
+| Cost | Not recorded |
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the verified component flows, MCP tools, authentication, and order safeguards.
